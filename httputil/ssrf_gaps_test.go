@@ -77,17 +77,17 @@ func TestIsBlockedIP_SpecialPurposeRanges(t *testing.T) {
 		// Embedded-IPv4 transition prefixes (carrying a PUBLIC v4 still blocked).
 		{"64:ff9b::808:808", true},
 		{"64:ff9b:1::1", true},
-		{"::ffff:0:808:808", true},                     // SIIT, ::ffff:0:8.8.8.8; repo-standards: ignore SSRF boundary case, the literal must sit exactly at the range edge
+		{"::ffff:0:808:808", true},                     // SIIT, ::ffff:0:8.8.8.8; repo-standards: ignore SSRF test literal, the SIIT form of a public resolver address proving embedded public IPv4 stays blocked
 		{"::808:808", true},                            // IPv4-compatible
 		{"2002:808:808::1", true},                      // 6to4
 		{"2001:0:4136:e378:8000:63bf:3fff:fdd2", true}, // Teredo
-		{"2001:1::1", true},                            // inside 2001::/23; repo-standards: ignore SSRF boundary case, the literal must sit exactly at the range edge
-		{"2001:200::1", false},                         // just outside 2001::/23; repo-standards: ignore SSRF boundary case, the literal must sit exactly at the range edge
+		{"2001:1::1", true},                            // inside 2001::/23; repo-standards: ignore SSRF test literal, an interior member of 2001::/23 proving the whole range is blocked
+		{"2001:200::1", false},                         // just outside 2001::/23; repo-standards: ignore SSRF test literal, the control just outside 2001::/23 proving the block stops at the range boundary
 
 		// Other IPv6 special-purpose.
 		{"100::1", true}, {"100:0:0:1::1", false}, // repo-standards: ignore SSRF boundary case, the literal must sit exactly at the range edge
 		{"2001:db8::1", true}, {"3fff::1", true}, {"3fff:fff::1", true}, {"3fff:1000::1", false}, // repo-standards: ignore SSRF boundary case, the literal must sit exactly at the range edge
-		{"5f00::1", true}, {"fec0::1", true}, {"fe80::1", true}, {"fc00::1", true}, // repo-standards: ignore SSRF boundary case, the literal must sit exactly at the range edge
+		{"5f00::1", true}, {"fec0::1", true}, {"fe80::1", true}, {"fc00::1", true}, // repo-standards: ignore SSRF test literals, interior members of special-purpose ranges, not real endpoints
 		{"ff02::1", true}, {"ff01::1", true}, {"::1", true}, {"::", true},
 
 		// Public controls.
