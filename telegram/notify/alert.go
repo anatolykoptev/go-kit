@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/anatolykoptev/go-kit/httputil"
 	"log/slog"
 	"net/http"
 	"time"
@@ -202,7 +203,7 @@ func (s *alertSink) Alert(ctx context.Context, a Alert) error {
 	defer func() {
 		if err := resp.Body.Close(); err != nil {
 			slog.Warn("notify: alert webhook response body close failed",
-				slog.String("url", s.webhookURL),
+				slog.String("url", httputil.ForLog(s.webhookURL)),
 				slog.Any("error", err),
 			)
 		}

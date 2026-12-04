@@ -59,6 +59,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/anatolykoptev/go-kit/httputil"
 	"io"
 	"log/slog"
 	"net/http"
@@ -245,7 +246,7 @@ func (c *OllamaClient) embedRaw(ctx context.Context, input []string) ([][]float3
 		defer func() {
 			if err := resp.Body.Close(); err != nil {
 				slog.Warn("ollama: response body close failed",
-					slog.String("url", url),
+					slog.String("url", httputil.ForLog(url)),
 					slog.Any("error", err),
 				)
 			}

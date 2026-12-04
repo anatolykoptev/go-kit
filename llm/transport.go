@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/anatolykoptev/go-kit/httputil"
 	"io"
 	"log/slog"
 	"net/http"
@@ -73,7 +74,7 @@ func (c *Client) doRequest(ctx context.Context, baseURL, apiKey string, req *Cha
 	defer func() {
 		if err := resp.Body.Close(); err != nil {
 			slog.Warn("llm: response body close failed",
-				slog.String("url", baseURL+"/chat/completions"),
+				slog.String("url", httputil.ForLog(baseURL+"/chat/completions")),
 				slog.Any("error", err),
 			)
 		}
