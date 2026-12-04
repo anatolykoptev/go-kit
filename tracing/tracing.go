@@ -41,6 +41,8 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	semconv "go.opentelemetry.io/otel/semconv/v1.26.0"
 	"go.opentelemetry.io/otel/trace"
+
+	"github.com/anatolykoptev/go-kit/httputil"
 )
 
 // envEndpoint matches the OTel SDK convention; "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"
@@ -146,8 +148,7 @@ func Setup(ctx context.Context, serviceName string, opts ...Option) (ShutdownFun
 	if err != nil {
 		// Tracing is best-effort — degrade gracefully rather than blocking
 		// service startup. Operator will see the misconfiguration via slog.
-		slog.Warn("tracing: OTLP exporter init failed; continuing without traces",
-			"endpoint", cfg.endpoint, "err", err)
+		logExporterInitFailure(cfg.endpoint, err)
 		return noopShutdown, nil
 	}
 
@@ -170,6 +171,13 @@ func Setup(ctx context.Context, serviceName string, opts ...Option) (ShutdownFun
 	)
 	otel.SetTracerProvider(tp)
 	return tp.Shutdown, nil
+}
+
+// logExporterInitFailure warns that the exporter could not be created. The
+// endpoint may carry a key in its path or query, so only scheme://host is logged.
+func logExporterInitFailure(endpoint string, err error) {
+	slog.Warn("tracing: OTLP exporter init failed; continuing without traces",
+		"endpoint", httputil.ForLog(endpoint), "err", httputil.RedactErr(err))
 }
 
 // tracesPath is the OTLP/HTTP signal path for traces.
