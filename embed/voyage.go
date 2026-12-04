@@ -117,7 +117,7 @@ func (v *VoyageClient) doRequest(ctx context.Context, bodyBytes []byte, texts []
 		if err := resp.Body.Close(); err != nil {
 			slog.Warn("voyage: response body close failed",
 				slog.String("url", httputil.ForLog(voyageEndpoint)),
-				slog.Any("error", err),
+				slog.Any("error", httputil.RedactErr(err)),
 			)
 		}
 	}()

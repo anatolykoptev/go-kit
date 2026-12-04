@@ -1,6 +1,9 @@
 package httputil
 
-import "net/url"
+import (
+	"net/url"
+	"regexp"
+)
 
 // unparseable is logged in place of a URL that does not parse or has no host,
 // so the raw value (which may still hold a key) is never written out.
@@ -15,4 +18,49 @@ func ForLog(raw string) string {
 		return unparseable
 	}
 	return u.Scheme + "://" + u.Host
+}
+
+// urlToken matches a URL-looking token in free text, including the quoted URL
+// net/http embeds in a *url.Error (`Post "https://host/KEY": dial tcp ...`). It
+// stops at whitespace, quotes, angle brackets and a backslash (an escaped quote)
+// and deliberately not at ")" or "]": a key holding one must not leak its tail
+// (an IPv6 host "[::1]" must not cut the token before the path either).
+var urlToken = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://[^\s"'<>\\]+`)
+
+// redactedError carries the redacted text of an error and keeps the original
+// reachable through Unwrap, so errors.Is and errors.As still work.
+type redactedError struct {
+	msg string
+	err error
+}
+
+func (e *redactedError) Error() string { return e.msg }
+func (e *redactedError) Unwrap() error { return e.err }
+
+// RedactText returns s with every URL in it reduced by [ForLog]. It is for
+// log values that may repeat a URL, such as an error message or a document
+// reference. Text without a URL comes back unchanged.
+func RedactText(s string) string {
+	return urlToken.ReplaceAllStringFunc(s, ForLog)
+}
+
+// RedactErr returns err with every URL in its text reduced by [ForLog]. Log
+// sites use it for an error value (slog.Any("err", httputil.RedactErr(err))):
+// net/http's *url.Error, and anything wrapping it, repeats the full request URL
+// in its text, which holds the key when the key rides in the URL.
+//
+// The result is for logging only. It unwraps to the original, so errors.Is and
+// errors.As keep working, and callers keep returning the original error. A nil
+// err gives nil. An error whose text redaction would not change (no URL, or only
+// scheme://host URLs) is returned as the same value, so RedactErr is idempotent.
+func RedactErr(err error) error {
+	if err == nil {
+		return nil
+	}
+	msg := err.Error()
+	clean := RedactText(msg)
+	if clean == msg {
+		return err
+	}
+	return &redactedError{msg: clean, err: err}
 }

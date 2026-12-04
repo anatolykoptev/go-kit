@@ -140,7 +140,7 @@ func (h *HTTPEmbedder) Embed(ctx context.Context, texts []string) ([][]float32, 
 			if err := resp.Body.Close(); err != nil {
 				slog.Warn("http embedder: response body close failed",
 					slog.String("url", httputil.ForLog(url)),
-					slog.Any("error", err),
+					slog.Any("error", httputil.RedactErr(err)),
 				)
 			}
 		}()

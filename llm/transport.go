@@ -75,7 +75,7 @@ func (c *Client) doRequest(ctx context.Context, baseURL, apiKey string, req *Cha
 		if err := resp.Body.Close(); err != nil {
 			slog.Warn("llm: response body close failed",
 				slog.String("url", httputil.ForLog(baseURL+"/chat/completions")),
-				slog.Any("error", err),
+				slog.Any("error", httputil.RedactErr(err)),
 			)
 		}
 	}()

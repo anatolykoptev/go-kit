@@ -217,7 +217,7 @@ func (c *Client) rerankInternal(ctx context.Context, query string, docs []Doc, o
 				slog.String("url", httputil.ForLog(c.cfg.url)),
 				slog.String("model", c.cfg.model),
 				slog.Int("docs", len(modTexts)),
-				slog.Any("err", err),
+				slog.Any("err", httputil.RedactErr(err)),
 			)
 		}
 		recordStatus(c.cfg.model, "error")

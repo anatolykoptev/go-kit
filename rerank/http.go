@@ -86,7 +86,7 @@ func (c *Client) callCohere(ctx context.Context, query string, docs []string) (*
 		if err := resp.Body.Close(); err != nil {
 			slog.Warn("rerank: response body close failed",
 				slog.String("url", httputil.ForLog(c.cfg.url+"/v1/rerank")),
-				slog.Any("error", err),
+				slog.Any("error", httputil.RedactErr(err)),
 			)
 		}
 	}()

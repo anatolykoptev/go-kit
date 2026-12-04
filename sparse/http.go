@@ -273,7 +273,7 @@ func (h *HTTPSparseEmbedder) EmbedSparse(ctx context.Context, texts []string) ([
 			if err := resp.Body.Close(); err != nil {
 				slog.Warn("http sparse: response body close failed",
 					slog.String("url", httputil.ForLog(url)),
-					slog.Any("error", err),
+					slog.Any("error", httputil.RedactErr(err)),
 				)
 			}
 		}()

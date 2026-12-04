@@ -247,7 +247,7 @@ func (c *OllamaClient) embedRaw(ctx context.Context, input []string) ([][]float3
 			if err := resp.Body.Close(); err != nil {
 				slog.Warn("ollama: response body close failed",
 					slog.String("url", httputil.ForLog(url)),
-					slog.Any("error", err),
+					slog.Any("error", httputil.RedactErr(err)),
 				)
 			}
 		}()
