@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.97.26](https://github.com/anatolykoptev/go-kit/compare/v0.97.25...v0.97.26) (2026-12-04)
+
+
+### Fixed
+
+* **log:** log only scheme and host for endpoint URLs ([#321](https://github.com/anatolykoptev/go-kit/issues/321)) ([7c5b737](https://github.com/anatolykoptev/go-kit/commit/7c5b737ebaa8cb53bdc8a286a2e68bae6499fb14))
+
 ## [0.97.25](https://github.com/anatolykoptev/go-kit/compare/v0.97.24...v0.97.25) (2026-11-25)
 
 
