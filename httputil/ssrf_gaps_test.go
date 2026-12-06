@@ -81,7 +81,7 @@ func TestIsBlockedIP_SpecialPurposeRanges(t *testing.T) {
 		{"::808:808", true},                            // IPv4-compatible
 		{"2002:808:808::1", true},                      // 6to4
 		{"2001:0:4136:e378:8000:63bf:3fff:fdd2", true}, // Teredo
-		{"2001:1::1", true},                            // inside 2001::/23; repo-standards: ignore SSRF test literal, an interior member of 2001::/23 proving the whole range is blocked
+		{"2001:1::1", true},                            // inside 2001::/23; repo-standards: ignore SSRF test literal, an interior member of 2001::/23
 		{"2001:200::1", false},                         // just outside 2001::/23; repo-standards: ignore SSRF test literal, the control just outside 2001::/23 proving the block stops at the range boundary
 
 		// Other IPv6 special-purpose.
