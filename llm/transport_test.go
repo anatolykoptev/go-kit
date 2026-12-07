@@ -64,3 +64,39 @@ func TestExecuteInnerNonEmptyKeyStillWorks(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
+
+// TestStreamNoValidAPIKey mirrors TestExecuteInnerNoValidAPIKey for the
+// streaming path: Stream had the same no-endpoint key loop (silently skipping
+// every empty key) but no guard, so with no key anywhere it returned a nil
+// *StreamResponse with a nil error, which the caller then dereferences. The
+// fix returns the explicit ErrNoValidAPIKey sentinel before any HTTP call.
+//
+// Mutation: deleting the guard in Stream → RED on both rows (today Stream
+// returns (nil, nil) with no key configured, failing the errors.Is assertion).
+func TestStreamNoValidAPIKey(t *testing.T) {
+	rows := []struct {
+		name string
+		opts []llm.Option
+	}{
+		{"no keys at all", nil},
+		{"all fallback keys empty", []llm.Option{llm.WithFallbackKeys([]string{"", ""})}},
+	}
+	for _, row := range rows {
+		t.Run(row.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				t.Fatalf("HTTP server must not be reached when no API key is configured")
+			}))
+			t.Cleanup(srv.Close)
+
+			c := llm.NewClient(srv.URL, "", "test-model", row.opts...)
+
+			resp, err := c.Stream(context.Background(), nil)
+			if !errors.Is(err, llm.ErrNoValidAPIKey) {
+				t.Fatalf("expected ErrNoValidAPIKey, got %v", err)
+			}
+			if resp != nil {
+				t.Fatalf("expected nil response, got %+v", resp)
+			}
+		})
+	}
+}
