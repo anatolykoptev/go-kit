@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.97.27](https://github.com/anatolykoptev/go-kit/compare/v0.97.26...v0.97.27) (2026-12-07)
+
+
+### Fixed
+
+* **cache:** count and warn on L2 delete failures in InvalidateByTag ([#223](https://github.com/anatolykoptev/go-kit/issues/223)) ([#329](https://github.com/anatolykoptev/go-kit/issues/329)) ([dc59c9a](https://github.com/anatolykoptev/go-kit/commit/dc59c9ae726739f45e33fce8054358a23f55b113))
+* **cache:** metrics-enabled caches unregister on Close and no longer defeat the finalizer ([#230](https://github.com/anatolykoptev/go-kit/issues/230)) ([#332](https://github.com/anatolykoptev/go-kit/issues/332)) ([5cfeacd](https://github.com/anatolykoptev/go-kit/commit/5cfeacd1e02f6ce8fae3fc6f02e32d05f5f8a760))
+* **httputil:** reject IPv4-mapped trusted-proxy prefixes shorter than /96 ([#333](https://github.com/anatolykoptev/go-kit/issues/333)) ([8e25368](https://github.com/anatolykoptev/go-kit/commit/8e25368ffb326916a36115d8167fbd73a736fa7a))
+* **llm:** return ErrNoValidAPIKey from Stream when no key is configured ([#331](https://github.com/anatolykoptev/go-kit/issues/331)) ([91726db](https://github.com/anatolykoptev/go-kit/commit/91726dba4ee287d2eb66e806d11e30dfd61d5339))
+* **pgutil:** Lazy.Close returns at once when Start was never called ([#311](https://github.com/anatolykoptev/go-kit/issues/311)) ([#327](https://github.com/anatolykoptev/go-kit/issues/327)) ([05ed140](https://github.com/anatolykoptev/go-kit/commit/05ed14024b0c47c75b716585802c40dea3296a8f))
+* **voice:** full caller budget for the primary when no fallback is available ([#330](https://github.com/anatolykoptev/go-kit/issues/330)) ([a11ca2e](https://github.com/anatolykoptev/go-kit/commit/a11ca2e886528ab98bbbad6d5cc9f72d72c88bcd))
+
 ## [0.97.26](https://github.com/anatolykoptev/go-kit/compare/v0.97.25...v0.97.26) (2026-12-04)
 
 
