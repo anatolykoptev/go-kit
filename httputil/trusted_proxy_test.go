@@ -97,6 +97,8 @@ func TestParseTrustedProxies(t *testing.T) {
 		{"spaces and empty entries skipped", " 10.0.0.0/8 , ,, 1.2.3.4 ,", []string{"10.0.0.0/8", "1.2.3.4/32"}},
 		{"mapped bare IP unmapped", "::ffff:10.0.0.1", []string{"10.0.0.1/32"}},
 		{"mapped CIDR unmapped", "::ffff:10.0.0.0/104", []string{"10.0.0.0/8"}},
+		{"mapped /96 is all IPv4", "::ffff:0:0/96", []string{"0.0.0.0/0"}},
+		{"native ::/0 stays accepted", "::/0", []string{"::/0"}},
 	}
 	for _, tc := range ok {
 		t.Run(tc.name, func(t *testing.T) {
@@ -120,6 +122,10 @@ func TestParseTrustedProxies(t *testing.T) {
 		{"hostname", "proxy.local", "proxy.local"},
 		{"empty string", "", "no trusted proxies"},
 		{"only separators", " , ", "no trusted proxies"},
+		// Mutation: with the Is4In6()/Bits()<96 rejection removed from
+		// ParseTrustedProxies, both rows fail by assertion ("expected error").
+		{"mapped prefix shorter than /96", "::ffff:0:0/80", "::ffff:0:0/80"},
+		{"mapped /0", "::ffff:0:0/0", "::ffff:0:0/0"},
 	}
 	for _, tc := range bad {
 		t.Run("invalid "+tc.name, func(t *testing.T) {
