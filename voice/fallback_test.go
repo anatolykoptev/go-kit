@@ -250,3 +250,66 @@ func TestFallback_BothFailJoinsErrors(t *testing.T) {
 		t.Errorf("err = %v, want both gemini 503 and edge error", err)
 	}
 }
+
+// ctxProbe records the deadline and fallback marker of the ctx it was called
+// with, then fails so the fallback path would run if reached.
+type ctxProbe struct {
+	deadline    time.Time
+	hasDeadline bool
+	underFB     bool
+	calls       atomic.Int32
+}
+
+func (c *ctxProbe) Synthesize(ctx context.Context, _, _ string) (string, error) {
+	c.calls.Add(1)
+	c.deadline, c.hasDeadline = ctx.Deadline()
+	c.underFB = underFallback(ctx)
+	return "", errors.New("probe failure")
+}
+
+func (c *ctxProbe) IsAvailable() bool { return true }
+
+// Mutation: reverting the new early return in Synthesize (the primary always
+// runs through tryPrimary) turns the first row RED: the probe sees a trimmed
+// deadline and underFallback true.
+func TestFallback_UnavailableFallbackLeavesPrimaryTheFullBudget(t *testing.T) {
+	callerCtx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	callerDeadline, ok := callerCtx.Deadline()
+	if !ok {
+		t.Fatal("test setup: caller ctx has no deadline")
+	}
+
+	t.Run("fallback unavailable", func(t *testing.T) {
+		probe := &ctxProbe{}
+		fb := NewFallbackProvider("probe", probe, &stubProvider{avail: false}, nil)
+		if _, err := fb.Synthesize(callerCtx, "hi", ""); err == nil {
+			t.Fatal("expected probe error")
+		}
+		if probe.calls.Load() != 1 {
+			t.Fatalf("primary calls = %d, want 1", probe.calls.Load())
+		}
+		if !probe.hasDeadline || !probe.deadline.Equal(callerDeadline) {
+			t.Errorf("primary deadline = %v (hasDeadline %v), want exactly %v", probe.deadline, probe.hasDeadline, callerDeadline)
+		}
+		if probe.underFB {
+			t.Error("primary saw fallback marker with no fallback available")
+		}
+	})
+
+	t.Run("fallback available pins trimmed budget", func(t *testing.T) {
+		probe := &ctxProbe{}
+		fb := NewFallbackProvider("probe", probe, &stubProvider{avail: true, path: "/tmp/edge.ogg"}, nil)
+		got, err := fb.Synthesize(callerCtx, "hi", "")
+		if err != nil || got != "/tmp/edge.ogg" {
+			t.Fatalf("got %q err=%v", got, err)
+		}
+		want := callerDeadline.Add(-EdgeReserve)
+		if !probe.hasDeadline || !probe.deadline.Equal(want) {
+			t.Errorf("primary deadline = %v, want %v (caller - EdgeReserve)", probe.deadline, want)
+		}
+		if !probe.underFB {
+			t.Error("primary must see fallback marker when fallback is available")
+		}
+	})
+}
