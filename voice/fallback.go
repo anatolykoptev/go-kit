@@ -105,11 +105,14 @@ func (p *FallbackProvider) IsAvailable() bool {
 func (p *FallbackProvider) Synthesize(ctx context.Context, text, lang string) (string, error) {
 	var primaryErr error
 	if p.primary.IsAvailable() {
+		if !p.fallback.IsAvailable() {
+			return p.primary.Synthesize(ctx, text, lang)
+		}
 		path, stop, err := p.tryPrimary(ctx, text, lang)
 		if err == nil {
 			return path, nil
 		}
-		if stop || !p.fallback.IsAvailable() {
+		if stop {
 			return "", err
 		}
 		primaryErr = err

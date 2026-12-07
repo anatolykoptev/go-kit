@@ -2,6 +2,7 @@ package cache_test
 
 import (
 	"context"
+	"errors"
 	"sort"
 	"sync"
 	"testing"
@@ -98,6 +99,36 @@ func TestInvalidateByTag_L2Cleanup(t *testing.T) {
 	l2.mu.Unlock()
 	if ok1 || ok2 {
 		t.Error("L2 should have deleted tagged keys")
+	}
+}
+
+// delFailL2 is a mock L2 whose Del always fails (e.g. connection refused).
+type delFailL2 struct {
+	mapL2
+}
+
+func (m *delFailL2) Del(_ context.Context, _ string) error {
+	return errors.New("connection refused")
+}
+
+func TestInvalidateByTag_L2DelFailureIsCounted(t *testing.T) {
+	l2 := &delFailL2{mapL2: mapL2{data: make(map[string][]byte)}}
+	c := cache.New(cache.Config{L1MaxItems: 100, L1TTL: time.Minute, L2: l2})
+	defer c.Close()
+	ctx := context.Background()
+
+	c.SetWithTags(ctx, "k1", []byte("v1"), []string{"tag-a"})
+	c.SetWithTags(ctx, "k2", []byte("v2"), []string{"tag-a"})
+	c.SetWithTags(ctx, "k3", []byte("v3"), []string{"tag-a"})
+
+	n := c.InvalidateByTag(ctx, "tag-a")
+	if n != 3 {
+		t.Errorf("InvalidateByTag returned %d, want 3", n)
+	}
+
+	// Mutation: removing c.l2errors.Add(1) in InvalidateByTag -> RED here.
+	if got := c.Stats().L2Errors; got != 3 {
+		t.Errorf("Stats().L2Errors = %d, want 3", got)
 	}
 }
 
