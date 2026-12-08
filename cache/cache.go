@@ -123,8 +123,12 @@ func New(cfg Config) *Cache {
 	// finalizer below can still fire for caches dropped without Close().
 	// Close() calls the returned unregister func to remove the collectors
 	// from the Registerer, freeing the WithMetrics name for reuse.
+	//
+	// The weak pointer is created once here and shared between the metric
+	// closures and the cleanup goroutine below.
+	wp := weak.Make(c)
 	if cfg.Metrics != nil {
-		c.metricsUnregister = registerCacheMetrics(c, cfg.Metrics)
+		c.metricsUnregister = registerCacheMetrics(wp, cfg.Metrics)
 	}
 
 	// Launch the background cleanup goroutine. The goroutine holds only
@@ -134,7 +138,6 @@ func New(cfg Config) *Cache {
 	// called, breaking the reference cycle that would otherwise keep the
 	// Cache (and its goroutine) alive forever.
 	done := c.done
-	wp := weak.Make(c)
 	go func() {
 		ticker := time.NewTicker(interval)
 		defer ticker.Stop()

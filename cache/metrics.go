@@ -1,6 +1,8 @@
 package cache
 
 import (
+	"log/slog"
+	"sync"
 	"weak"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -74,14 +76,17 @@ func WithMetrics(reg prometheus.Registerer, name string) *MetricsConfig {
 //
 // The returned unregister func removes all collectors from mc.reg (Cache.Close
 // calls it). It captures only the collectors and the registerer — never c —
-// so storing it on the Cache cannot pin the Cache either. Unregister is
-// idempotent: a second call (finalizer-triggered Close after an explicit
-// Close) returns false and is harmless.
+// so storing it on the Cache cannot pin the Cache either. The unregister
+// body runs once (sync.Once): a second call (finalizer-triggered Close after
+// an explicit Close) is a silent no-op, so the one-shot warning below cannot
+// fire twice for what is a normal, documented double Close.
 //
 // Panics on duplicate registration (Prometheus contract); callers MUST give
 // each Cache a unique name when sharing a Registerer.
-func registerCacheMetrics(c *Cache, mc *MetricsConfig) func() {
-	wp := weak.Make(c)
+//
+// wp is created once by New and shared with the cleanup goroutine — see the
+// weak-pointer rationale in New.
+func registerCacheMetrics(wp weak.Pointer[Cache], mc *MetricsConfig) func() {
 	labels := prometheus.Labels{"cache": mc.name}
 
 	hitsL1 := prometheus.NewCounterFunc(prometheus.CounterOpts{
@@ -166,12 +171,24 @@ func registerCacheMetrics(c *Cache, mc *MetricsConfig) func() {
 
 	mc.reg.MustRegister(hitsL1, hitsL2, missesL1, missesL2, evictions, l2Available, size)
 
+	var once sync.Once
 	return func() {
-		for _, col := range []prometheus.Collector{
-			hitsL1, hitsL2, missesL1, missesL2, evictions, l2Available, size,
-		} {
-			mc.reg.Unregister(col)
-		}
+		once.Do(func() {
+			failed := 0
+			for _, col := range []prometheus.Collector{
+				hitsL1, hitsL2, missesL1, missesL2, evictions, l2Available, size,
+			} {
+				if !mc.reg.Unregister(col) {
+					failed++
+				}
+			}
+			if failed > 0 {
+				slog.Warn("cache: metrics collectors were not registered on unregister; the WithMetrics name may stay pinned",
+					slog.String("name", mc.name),
+					slog.Int("count", failed),
+				)
+			}
+		})
 	}
 }
 
