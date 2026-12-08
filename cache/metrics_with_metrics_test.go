@@ -2,8 +2,10 @@ package cache_test
 
 import (
 	"context"
+	"log/slog"
 	"runtime/debug"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -324,4 +326,115 @@ func keys2(mfs []*dto.MetricFamily) []string {
 		out = append(out, mf.GetName())
 	}
 	return out
+}
+
+// unregisterFailRegistry is a prometheus.Registerer that registers for real
+// but always reports Unregister as failed, mimicking a custom Registerer
+// whose removal path silently does nothing.
+type unregisterFailRegistry struct {
+	*prometheus.Registry
+}
+
+func (r *unregisterFailRegistry) Unregister(prometheus.Collector) bool {
+	return false
+}
+
+// capturedLog records slog messages per level. Installed with slog.SetDefault
+// and restored in t.Cleanup; tests using it must not call t.Parallel.
+type capturedLog struct {
+	mu     sync.Mutex
+	levels map[slog.Level][]string
+}
+
+func newCapturedLog(t *testing.T) *capturedLog {
+	t.Helper()
+	cl := &capturedLog{levels: map[slog.Level][]string{}}
+	prev := slog.Default()
+	slog.SetDefault(slog.New(cl))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	return cl
+}
+
+func (c *capturedLog) Enabled(context.Context, slog.Level) bool { return true }
+
+func (c *capturedLog) Handle(_ context.Context, r slog.Record) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	msg := r.Message
+	r.Attrs(func(a slog.Attr) bool {
+		msg += " " + a.Key + "=" + a.Value.String()
+		return true
+	})
+	c.levels[r.Level] = append(c.levels[r.Level], msg)
+	return nil
+}
+
+func (c *capturedLog) WithAttrs([]slog.Attr) slog.Handler { return c }
+func (c *capturedLog) WithGroup(string) slog.Handler      { return c }
+
+func (c *capturedLog) count(level slog.Level, substr string) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	n := 0
+	for _, msg := range c.levels[level] {
+		if strings.Contains(msg, substr) {
+			n++
+		}
+	}
+	return n
+}
+
+// Mutation: dropping the false-count check in the unregister closure makes
+// this fail by assertion.
+func TestWithMetrics_UnregisterFailureIsLogged(t *testing.T) {
+	cl := newCapturedLog(t)
+	reg := &unregisterFailRegistry{Registry: prometheus.NewRegistry()}
+
+	c := cache.New(cache.Config{
+		L1MaxItems: 10,
+		L1TTL:      time.Minute,
+		Metrics:    cache.WithMetrics(reg, "failingreg"),
+	})
+	c.Close()
+
+	if got := cl.count(slog.LevelWarn, "not registered on unregister"); got != 1 {
+		t.Fatalf("warn records about failed unregister = %d, want exactly 1", got)
+	}
+	if got := cl.count(slog.LevelWarn, "name=failingreg"); got != 1 {
+		t.Fatalf("warn records naming the cache = %d, want exactly 1", got)
+	}
+}
+
+func TestWithMetrics_DoubleCloseDoesNotWarnTwice(t *testing.T) {
+	// Failing registerer: the single-run body warns once; the second Close
+	// must be a silent no-op, not a second warning.
+	cl := newCapturedLog(t)
+	reg := &unregisterFailRegistry{Registry: prometheus.NewRegistry()}
+
+	c := cache.New(cache.Config{
+		L1MaxItems: 10,
+		L1TTL:      time.Minute,
+		Metrics:    cache.WithMetrics(reg, "doubleclose"),
+	})
+	c.Close()
+	c.Close()
+
+	if got := cl.count(slog.LevelWarn, "not registered on unregister"); got != 1 {
+		t.Fatalf("warn records after double Close = %d, want exactly 1", got)
+	}
+
+	// Plain real registry: Unregister succeeds, so even a double Close
+	// logs nothing at all.
+	regOK := prometheus.NewRegistry()
+	cOK := cache.New(cache.Config{
+		L1MaxItems: 10,
+		L1TTL:      time.Minute,
+		Metrics:    cache.WithMetrics(regOK, "doubleclose-ok"),
+	})
+	cOK.Close()
+	cOK.Close()
+
+	if got := cl.count(slog.LevelWarn, ""); got != 1 {
+		t.Fatalf("total warn records = %d, want exactly 1 (only the failing registerer)", got)
+	}
 }
