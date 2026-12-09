@@ -25,6 +25,9 @@ func TestLoadDeclarations(t *testing.T) {
 		{name: "missing entry", wantErr: "AGENTS.md"},
 		{name: "missing always loaded", entry: "## Skills\n", wantErr: "## Always loaded"},
 		{name: "missing skills", entry: "## Always loaded\n", wantErr: "## Skills"},
+		{name: "indented heading", entry: " ## Always loaded\n## Skills\n", wantErr: "missing heading ## Always loaded"},
+		{name: "heading with trailing space", entry: "## Skills \n## Always loaded\n", wantErr: "missing heading ## Skills"},
+		{name: "wrong heading level", entry: "### Skills\n## Always loaded\n", wantErr: "missing heading ## Skills"},
 		{name: "duplicate heading", entry: emptyEntry + "## Skills\n", wantErr: "duplicate heading"},
 		{name: "empty list item", entry: emptyEntry + "- \n", wantErr: "empty file declaration"},
 		{name: "empty asterisk item", entry: emptyEntry + "*\t\n", wantErr: "line 4: empty file declaration"},
@@ -48,11 +51,18 @@ func TestLoadDeclarations(t *testing.T) {
 		{name: "memory cap overflow", entry: emptyEntry + "## Memory\n- memory/A.md (999999999999999999999)\n", wantErr: "memory/A.md"},
 		{name: "memory traversal", entry: emptyEntry + "## Memory\n- ../A.md (10)\n", wantErr: "../A.md"},
 		{name: "memory duplicate", entry: emptyEntry + "## Memory\n- memory/A.md (10)\n- memory/A.md (20)\n", wantErr: "memory/A.md"},
-		{name: "fenced heading ignored", entry: "```md\n## Skills\n```\n## Always loaded\n", wantErr: "## Skills"},
-		{name: "commented heading ignored", entry: "<!--\n## Skills\n-->\n## Always loaded\n", wantErr: "missing heading ## Skills"},
-		{name: "heading after indented comment close", entry: "<!--\n```\n    -->\n" + emptyEntry},
-		{name: "comment marker in code", entry: "Example: `<!--`\n```md\n<!--\n```\n" + emptyEntry},
-		{name: "CRLF and prose", entry: "Intro\r\n## Always loaded\r\n- SOUL.md\r\n\r\nProse\r\n- other.md\r\n## Skills\r\n"},
+		{name: "prose in section", entry: emptyEntry + "\nProse\n- skills/a.md\n", wantErr: "line 5:"},
+		{name: "fence in section", entry: emptyEntry + "```md\n- skills/a.md\n```\n", wantErr: "line 4:"},
+		{name: "nested bullet", entry: emptyEntry + "- skills/a.md\n  - skills/nested.md\n", wantErr: "line 5:"},
+		{name: "deep indentation", entry: emptyEntry + "    - skills/a.md\n", wantErr: "line 4:"},
+		{name: "tab-indented bullet", entry: emptyEntry + "\t+ skills/a.md\n", wantErr: "line 4:"},
+		{name: "indented heading in section", entry: emptyEntry + "  ## Notes\n", wantErr: "line 4:"},
+		{name: "indented break in section", entry: emptyEntry + "  ---\n", wantErr: "line 4:"},
+		{name: "hash without heading separator", entry: emptyEntry + "#tag\n", wantErr: "line 4:"},
+		{name: "commented heading", entry: "<!--\n## Skills\n-->\n## Always loaded\n", wantErr: "comments are not supported in AGENTS.md"},
+		{name: "list item opens comment", entry: emptyEntry + "- skills/a.md — example <!--\n## Memory\n- memory/hidden.md (40)\n-->\n", wantErr: "comments are not supported in AGENTS.md"},
+		{name: "comment marker in fenced code", entry: "```md\n<!--\n```\n" + emptyEntry, wantErr: "comments are not supported in AGENTS.md"},
+		{name: "comment marker in trailing inline code", entry: emptyEntry + "# Notes\nExample: `<!--`", wantErr: "comments are not supported in AGENTS.md"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -77,23 +87,33 @@ func TestLoadDeclarations(t *testing.T) {
 	}
 }
 
-func TestLoadCommentedMemory(t *testing.T) {
+func TestLoadDeclarationBoundaries(t *testing.T) {
 	t.Parallel()
 
-	entry := emptyEntry + "\n<!-- disabled\r\n## Memory\r\n- memory/disabled.md (40)\r\n-->\r\n"
-	root := fstest.MapFS{
-		"AGENTS.md":          {Data: []byte(entry)},
-		"memory/disabled.md": {Data: []byte("disabled")},
-	}
-	set, err := agentfiles.Load(root, agentfiles.Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := set.System(); got != "## AGENTS.md\n\n"+entry {
-		t.Fatalf("System = %q, want the original AGENTS.md bytes", got)
-	}
-	if got, err := set.Memory(nil); got != "" || err != nil {
-		t.Fatalf("Memory = %q, %v, want empty memory", got, err)
+	for _, terminator := range []string{"# Notes", "### Notes", "---", "***", "___"} {
+		t.Run(terminator, func(t *testing.T) {
+			t.Parallel()
+			entry := "Intro\r\n  * not-declared.md\r\n## Always loaded\r\n \t\r\n- SOUL.md\r\n" +
+				terminator + "\r\nProse\r\n- not-declared.md\r\n  ## Memory\r\n- memory/ignored.md (40)\r\n" +
+				"## Skills\r\n+ skills/a.md"
+			root := fstest.MapFS{
+				"AGENTS.md":         {Data: []byte(entry)},
+				"SOUL.md":           {Data: []byte("soul")},
+				"skills/a.md":       {Data: []byte("skill")},
+				"memory/ignored.md": {Data: []byte("ignored")},
+			}
+			set, err := agentfiles.Load(root, agentfiles.Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := "## AGENTS.md\n\n" + entry + "\n\n## SOUL.md\n\nsoul\n\n## skills/a.md\n\nskill"
+			if got := set.System("a"); got != want {
+				t.Fatalf("System = %q, want %q", got, want)
+			}
+			if got, err := set.Memory(nil); got != "" || err != nil {
+				t.Fatalf("Memory = %q, %v, want empty memory", got, err)
+			}
+		})
 	}
 }
 

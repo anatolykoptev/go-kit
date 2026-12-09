@@ -1,10 +1,14 @@
 // Package agentfiles loads an agent's Markdown workspace from an [fs.FS].
 //
-// AGENTS.md is the entry file. Its level-two headings Always loaded and Skills
-// are required, and Memory is optional. Headings inside code fences or HTML
-// comments are ignored. Each declaration uses a -, *, or + bullet followed
-// by whitespace. Paths must be unique under Unicode case folding, including
-// AGENTS.md. A nonblank prose line or another heading ends the list. For example:
+// AGENTS.md is the entry file. Start sections with exact column-zero headings
+// "## Always loaded", "## Skills", and optionally "## Memory". Sections contain
+// blank lines and column-zero -, *, or + bullets followed by whitespace and a
+// path. Skill paths may be followed by " — " and selection guidance. Memory paths
+// require a character cap in parentheses. A column-zero # heading, one of the
+// exact breaks "---", "***", or "___", or EOF ends a section. Any other line in a
+// section is an error. Delete a declaration line to disable it. A comment opener
+// ("<!--") anywhere in AGENTS.md causes Load to fail. Paths must be unique under
+// Unicode case folding, including AGENTS.md.
 //
 //	# Assistant
 //
