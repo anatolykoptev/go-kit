@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.97.28](https://github.com/anatolykoptev/go-kit/compare/v0.97.27...v0.97.28) (2026-12-09)
+
+
+### Added
+
+* **agentfiles:** one loader for an agent's AGENTS.md-led working files ([#339](https://github.com/anatolykoptev/go-kit/issues/339)) ([009cba2](https://github.com/anatolykoptev/go-kit/commit/009cba29bef939f2b8c62dd0ce88052f487de304))
+
+
+### Fixed
+
+* **cache:** warn once when metrics collectors fail to unregister; pass the weak pointer in ([#337](https://github.com/anatolykoptev/go-kit/issues/337)) ([e2db799](https://github.com/anatolykoptev/go-kit/commit/e2db79903fe725e1e2f68189c3957da4598c1ca9))
+* **render/typst:** ask for weight "bold", not "semibold", which IBM Plex Sans does not ship ([#335](https://github.com/anatolykoptev/go-kit/issues/335)) ([e82f630](https://github.com/anatolykoptev/go-kit/commit/e82f6301a1a1b255e90642eea49e7ca809315d0e))
+
 ## [0.97.27](https://github.com/anatolykoptev/go-kit/compare/v0.97.26...v0.97.27) (2026-12-07)
 
 
