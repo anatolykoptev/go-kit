@@ -10,6 +10,7 @@ go get github.com/anatolykoptev/go-kit
 
 | Package | What | Deps |
 |---------|------|------|
+| [`agentfiles`](#agentfiles) | AGENTS.md workspace loader with selectable skills and capped runtime memory | stdlib |
 | [`env`](#env) | Environment variable parsing | stdlib |
 | [`llm`](#llm) | OpenAI-compatible LLM client with streaming, tool calling, structured output | stdlib |
 | [`cache`](doc/cache.md) | L1 memory + L2 Redis tiered cache with S3-FIFO eviction, tag invalidation, byte-bounded (Weigher + MaxWeight) and idle (IdleTTL) eviction | stdlib (L2: redis) |
@@ -68,6 +69,53 @@ make lint        # golangci-lint
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and [docs/INDEX.md](docs/INDEX.md) for the full documentation index.
 
 ---
+
+### agentfiles
+
+Use one `AGENTS.md` per workspace to declare static prompt files, available
+skills, and optional memory. The `Always loaded` and `Skills` headings are
+required and may have empty lists.
+
+```markdown
+# Assistant
+
+## Always loaded
+- SOUL.md
+- TOOLS.md
+
+## Skills
+- skills/review.md — when reviewing a change
+
+## Memory
+- memory/MEMORY.md (2200)
+```
+
+```go
+set, err := agentfiles.Load(workspace, agentfiles.Options{
+    MaxFileBytes:  64 << 10,
+    MaxTotalBytes: 256 << 10,
+})
+if err != nil {
+    return err
+}
+system := set.System("review")
+memory, err := set.Memory(runtime)
+```
+
+`workspace` and `runtime` must implement `fs.ReadLinkFS`. Passing `nil` to `Memory` uses
+the workspace. `System` includes the entire entry file, followed by the
+always-loaded files in declaration order and the selected skills in argument
+order. Each file has a `## <relative path>` header. `Skills` returns the skill
+names, paths, and selection guidance in declaration order.
+
+`Memory` reads the declared paths on each call and omits missing files. Its
+per-file character caps count Unicode code points. A cap violation returns an
+error naming the file. The optional byte limits cover raw file bytes, with the
+total shared by all static files and one memory snapshot.
+
+A disk workspace can have a `CLAUDE.md` symlink to `AGENTS.md` for other tools.
+Use `os.Root.FS` when the disk workspace may change during a read. See
+[package documentation](agentfiles/doc.go).
 
 ### env
 
