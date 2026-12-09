@@ -46,6 +46,10 @@ type MetricsConfig struct {
 // New() call panics on duplicate registration. Pass nil reg or empty name to
 // disable: the returned *MetricsConfig is nil-equivalent, no registration.
 //
+// Unregistration on Close is final: it runs once and is never retried, so a
+// custom Registerer must remove collectors reliably on the first Unregister
+// call or the name stays pinned (the one-shot warning on Close reports it).
+//
 // The published shape (CounterFunc-based, evaluated lazily on each scrape):
 //
 //	gokit_cache_hits_total{cache="<name>",tier="L1"}
@@ -80,6 +84,15 @@ func WithMetrics(reg prometheus.Registerer, name string) *MetricsConfig {
 // body runs once (sync.Once): a second call (finalizer-triggered Close after
 // an explicit Close) is a silent no-op, so the one-shot warning below cannot
 // fire twice for what is a normal, documented double Close.
+//
+// The once is FINAL — there is no retry. A collector whose Unregister
+// returned false is NOT retried by a later call: the standard Prometheus
+// Registry returns false only for a collector that is not registered, so for
+// it a retry could never succeed anyway. A custom Registerer must therefore
+// make Unregister removal reliable on the first call; if it cannot (transient
+// removal failure), the WithMetrics name stays pinned — which is exactly what
+// the one-shot warning below reports. That contract is not supported beyond
+// the warning: registerCacheMetrics deliberately does not retry.
 //
 // Panics on duplicate registration (Prometheus contract); callers MUST give
 // each Cache a unique name when sharing a Registerer.

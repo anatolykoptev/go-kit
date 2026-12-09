@@ -142,3 +142,47 @@ func TestMetricsCache_DroppedWithoutClose_FinalizerFires(t *testing.T) {
 	}
 	t.Fatalf("metrics-enabled cache dropped without Close() was not reclaimed by the finalizer safety net: after 10s of forced GC the cleanup goroutine (cache.New.func1) is still alive or gokit_cache_* series are still registered — the Registerer must not pin the Cache (metric closures must hold weak references) and the finalizer's Close must unregister")
 }
+
+// failUnregisterRegisterer wraps a real prometheus.Registry but overrides
+// Unregister to count calls and always return false WITHOUT removing the
+// collector — a Registerer with a permanent removal failure, the worst case
+// of the contract documented on registerCacheMetrics.
+type failUnregisterRegisterer struct {
+	*prometheus.Registry
+	unregisterCalls int
+}
+
+func (f *failUnregisterRegisterer) Unregister(c prometheus.Collector) bool {
+	f.unregisterCalls++
+	return false
+}
+
+// Mutation: removing the sync.Once in registerCacheMetrics (calling the
+// unregister loop on every invocation) makes this test fail by assertion —
+// the second Close re-runs the loop and unregisterCalls grows.
+func TestMetricsUnregister_OnceIsFinal_NoRetry(t *testing.T) {
+	reg := &failUnregisterRegisterer{Registry: prometheus.NewRegistry()}
+	c := cache.New(cache.Config{
+		L1MaxItems: 10,
+		L1TTL:      time.Minute,
+		Metrics:    cache.WithMetrics(reg, "once"),
+	})
+
+	// Close invokes the unregister func unconditionally on every call (it
+	// has no guard of its own over c.metricsUnregister — see Cache.Close),
+	// so the sync.Once inside the unregister body is the ONLY guard under
+	// test here: a second Close re-invokes the func, and only the once can
+	// keep it a no-op. (registerCacheMetrics itself is unexported and this
+	// is the external test package, so the func cannot be built directly.)
+	c.Close()
+	first := reg.unregisterCalls
+	if first == 0 {
+		t.Fatal("first Close made no Unregister calls — the unregister loop did not run at all")
+	}
+
+	c.Close()
+	if reg.unregisterCalls != first {
+		t.Errorf("second Close retried Unregister: count grew from %d to %d — the once-guarded unregister must be final (no retry)",
+			first, reg.unregisterCalls)
+	}
+}
