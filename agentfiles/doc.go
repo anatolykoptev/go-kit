@@ -1,8 +1,10 @@
 // Package agentfiles loads an agent's Markdown workspace from an [fs.FS].
 //
 // AGENTS.md is the entry file. Its level-two headings Always loaded and Skills
-// are required, and Memory is optional. Each declaration is a "- " list item.
-// A nonblank prose line or another heading ends the list. For example:
+// are required, and Memory is optional. Headings inside code fences or HTML
+// comments are ignored. Each declaration uses a -, *, or + bullet followed
+// by whitespace. Paths must be unique under Unicode case folding, including
+// AGENTS.md. A nonblank prose line or another heading ends the list. For example:
 //
 //	# Assistant
 //
@@ -22,10 +24,10 @@
 // including the entry file and all skills, regardless of which skills are
 // selected. Generated headers and separators are outside the caps.
 //
-// CLAUDE.md may be an alias symlink for other tools. The loader uses AGENTS.md.
-// An [embed.FS] cannot contain symlinks. Use explicit //go:embed paths or a
-// pattern that excludes CLAUDE.md. Use [os.DirFS] for a trusted disk workspace
-// or [os.Root.FS] for confinement when the directory can change concurrently.
+// Both filesystems must implement [fs.ReadLinkFS] so the loader can reject
+// symlinks in declared paths. CLAUDE.md may be an alias symlink for other tools.
+// Use [os.DirFS] for a trusted disk workspace or [os.Root.FS] for confinement
+// when the directory can change concurrently.
 //
 // For example, load static files from a workspace and memory from a runtime
 // directory with the same relative memory paths:

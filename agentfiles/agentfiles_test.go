@@ -27,9 +27,15 @@ func TestLoadDeclarations(t *testing.T) {
 		{name: "missing skills", entry: "## Always loaded\n", wantErr: "## Skills"},
 		{name: "duplicate heading", entry: emptyEntry + "## Skills\n", wantErr: "duplicate heading"},
 		{name: "empty list item", entry: emptyEntry + "- \n", wantErr: "empty file declaration"},
+		{name: "empty asterisk item", entry: emptyEntry + "*\t\n", wantErr: "line 4: empty file declaration"},
+		{name: "missing bullet separator", entry: emptyEntry + "+skills/a.md\n- skills/a.md\n", wantErr: "line 4:"},
+		{name: "ordered item", entry: emptyEntry + "1. skills/a.md\n", wantErr: "line 4:"},
 		{name: "duplicate file", entry: "## Always loaded\n- SOUL.md\n- SOUL.md\n## Skills\n", wantErr: "SOUL.md"},
 		{name: "duplicate across sections", entry: "## Always loaded\n- skills/a.md\n## Skills\n- skills/a.md\n", wantErr: "skills/a.md"},
 		{name: "duplicate entry", entry: "## Always loaded\n- AGENTS.md\n## Skills\n", wantErr: "AGENTS.md"},
+		{name: "case-insensitive entry", entry: emptyEntry + "## Memory\n- agents.MD (50)\n", wantErr: `duplicate file "agents.MD"`},
+		{name: "case-insensitive paths", entry: emptyEntry + "## Memory\n- memory/A.md (10)\n- MEMORY/a.MD (20)\n", wantErr: `duplicate file "MEMORY/a.MD"`},
+		{name: "Unicode case-insensitive paths", entry: emptyEntry + "## Memory\n- memory/Σ.md (10)\n- memory/ς.md (20)\n", wantErr: `duplicate file "memory/ς.md"`},
 		{name: "alias", entry: "## Always loaded\n- CLAUDE.md\n## Skills\n", wantErr: "CLAUDE.md"},
 		{name: "traversal", entry: "## Always loaded\n- notes/../SOUL.md\n## Skills\n", wantErr: "notes/../SOUL.md"},
 		{name: "absolute", entry: "## Always loaded\n- /SOUL.md\n## Skills\n", wantErr: "/SOUL.md"},
@@ -43,6 +49,9 @@ func TestLoadDeclarations(t *testing.T) {
 		{name: "memory traversal", entry: emptyEntry + "## Memory\n- ../A.md (10)\n", wantErr: "../A.md"},
 		{name: "memory duplicate", entry: emptyEntry + "## Memory\n- memory/A.md (10)\n- memory/A.md (20)\n", wantErr: "memory/A.md"},
 		{name: "fenced heading ignored", entry: "```md\n## Skills\n```\n## Always loaded\n", wantErr: "## Skills"},
+		{name: "commented heading ignored", entry: "<!--\n## Skills\n-->\n## Always loaded\n", wantErr: "missing heading ## Skills"},
+		{name: "heading after indented comment close", entry: "<!--\n```\n    -->\n" + emptyEntry},
+		{name: "comment marker in code", entry: "Example: `<!--`\n```md\n<!--\n```\n" + emptyEntry},
 		{name: "CRLF and prose", entry: "Intro\r\n## Always loaded\r\n- SOUL.md\r\n\r\nProse\r\n- other.md\r\n## Skills\r\n"},
 	}
 	for _, tc := range cases {
@@ -68,6 +77,47 @@ func TestLoadDeclarations(t *testing.T) {
 	}
 }
 
+func TestLoadCommentedMemory(t *testing.T) {
+	t.Parallel()
+
+	entry := emptyEntry + "\n<!-- disabled\r\n## Memory\r\n- memory/disabled.md (40)\r\n-->\r\n"
+	root := fstest.MapFS{
+		"AGENTS.md":          {Data: []byte(entry)},
+		"memory/disabled.md": {Data: []byte("disabled")},
+	}
+	set, err := agentfiles.Load(root, agentfiles.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := set.System(); got != "## AGENTS.md\n\n"+entry {
+		t.Fatalf("System = %q, want the original AGENTS.md bytes", got)
+	}
+	if got, err := set.Memory(nil); got != "" || err != nil {
+		t.Fatalf("Memory = %q, %v, want empty memory", got, err)
+	}
+}
+
+func TestLoadBulletMarkers(t *testing.T) {
+	t.Parallel()
+
+	entry := "## Always loaded\n-\tA.md\n*   B.md\n+\t C.md\n- D.md\n## Skills\n"
+	root := fstest.MapFS{
+		"AGENTS.md": {Data: []byte(entry)},
+		"A.md":      {Data: []byte("a")},
+		"B.md":      {Data: []byte("b")},
+		"C.md":      {Data: []byte("c")},
+		"D.md":      {Data: []byte("d")},
+	}
+	set, err := agentfiles.Load(root, agentfiles.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "## AGENTS.md\n\n" + entry + "\n\n## A.md\n\na\n\n## B.md\n\nb\n\n## C.md\n\nc\n\n## D.md\n\nd"
+	if got := set.System(); got != want {
+		t.Fatalf("System = %q, want %q", got, want)
+	}
+}
+
 func TestLoadDirFS(t *testing.T) {
 	t.Parallel()
 
@@ -82,6 +132,14 @@ func TestLoadDirFS(t *testing.T) {
 	if _, err := agentfiles.Load(root, agentfiles.Options{}); err != nil {
 		t.Fatal(err)
 	}
+	confined, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer confined.Close()
+	if _, err := agentfiles.Load(confined.FS(), agentfiles.Options{}); err != nil {
+		t.Fatal(err)
+	}
 
 	outside := t.TempDir()
 	writeFile(t, outside, "OUTSIDE.md", "outside text")
@@ -91,10 +149,25 @@ func TestLoadDirFS(t *testing.T) {
 	if err := os.Symlink(outside, filepath.Join(dir, "nested")); err != nil {
 		t.Fatal(err)
 	}
+	wrapped := struct{ fs.FS }{root}
 	for _, name := range []string{"leaf.md", "nested/OUTSIDE.md"} {
 		writeFile(t, dir, "AGENTS.md", "## Always loaded\n- "+name+"\n## Skills\n")
-		if _, err := agentfiles.Load(root, agentfiles.Options{}); err == nil || !strings.Contains(err.Error(), name) {
-			t.Fatalf("Load error = %v, want error for %s", err, name)
+		for _, fsys := range []fs.FS{root, confined.FS()} {
+			if _, err := agentfiles.Load(fsys, agentfiles.Options{}); err == nil || !strings.Contains(err.Error(), name) {
+				t.Errorf("Load error = %v, want error for %s", err, name)
+			}
+		}
+		if _, err := agentfiles.Load(wrapped, agentfiles.Options{}); err == nil || !strings.Contains(err.Error(), "fs.ReadLinkFS") {
+			t.Errorf("Load %s through wrapped os.DirFS: error = %v, want fs.ReadLinkFS error", name, err)
+		}
+
+		writeFile(t, dir, "AGENTS.md", emptyEntry+"## Memory\n- "+name+" (40)\n")
+		set, err := agentfiles.Load(root, agentfiles.Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := set.Memory(wrapped); got != "" || err == nil || !strings.Contains(err.Error(), "fs.ReadLinkFS") {
+			t.Errorf("Memory %s through wrapped os.DirFS = %q, %v, want fs.ReadLinkFS error", name, got, err)
 		}
 	}
 }

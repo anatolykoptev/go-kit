@@ -1,12 +1,14 @@
 package agentfiles
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"iter"
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 const (
@@ -28,7 +30,7 @@ type declarations struct {
 
 func parseEntry(body string) (declarations, error) {
 	var decl declarations
-	seen := map[string]bool{entryFile: true}
+	seen := map[string]bool{foldPath(entryFile): true}
 	headings := make(map[string]bool)
 	var heading string
 	for lineNumber, line := range declarationLines(body) {
@@ -41,15 +43,18 @@ func parseEntry(body string) (declarations, error) {
 			heading = line
 		case "":
 		default:
-			item, listed := strings.CutPrefix(line, "- ")
-			if heading == "" || (!listed && line != "-") {
+			if heading == "" {
+				continue
+			}
+			item, err := declarationItem(line)
+			if err != nil {
+				return declarations{}, fmt.Errorf("line %d: %w", lineNumber, err)
+			}
+			if item == "" {
 				heading = ""
 				continue
 			}
-			if line == "-" {
-				return declarations{}, fmt.Errorf("line %d: empty file declaration", lineNumber)
-			}
-			if err := decl.add(seen, heading, strings.TrimSpace(item)); err != nil {
+			if err := decl.add(seen, heading, item); err != nil {
 				return declarations{}, fmt.Errorf("line %d: %w", lineNumber, err)
 			}
 		}
@@ -62,19 +67,46 @@ func parseEntry(body string) (declarations, error) {
 	return decl, nil
 }
 
-// Treat code fences as prose and retain the original line numbers for errors.
+// An empty item with no error is prose and ends the declaration section.
+func declarationItem(line string) (string, error) {
+	if strings.ContainsRune("-*+", rune(line[0])) {
+		rest := line[1:]
+		item := strings.TrimLeftFunc(rest, unicode.IsSpace)
+		if item == "" {
+			return "", errors.New("empty file declaration")
+		}
+		if item == rest {
+			return "", errors.New("file declaration bullet needs whitespace")
+		}
+		return strings.TrimRightFunc(item, unicode.IsSpace), nil
+	}
+	marker := strings.TrimLeft(line, "0123456789")
+	if len(marker) < len(line) && (strings.HasPrefix(marker, ".") || strings.HasPrefix(marker, ")")) {
+		next, _ := utf8.DecodeRuneInString(marker[1:])
+		if len(marker) == 1 || unicode.IsSpace(next) {
+			return "", errors.New("file declaration needs an unordered list bullet (-, *, or +)")
+		}
+	}
+	return "", nil
+}
+
+// Skip code and HTML comments and retain the original line numbers for errors.
 func declarationLines(body string) iter.Seq2[int, string] {
 	return func(yield func(int, string) bool) {
 		var fence string
+		var inComment bool
 		lineNumber := 0
 		for raw := range strings.SplitSeq(strings.TrimPrefix(body, "\uFEFF"), "\n") {
 			lineNumber++
+			if inComment {
+				inComment = !strings.Contains(raw, "-->")
+				continue
+			}
 			line := strings.TrimLeft(raw, " ")
 			const maxIndent = 3
 			if len(raw)-len(line) > maxIndent || strings.HasPrefix(line, "\t") {
 				continue
 			}
-			line = strings.TrimRight(line, " \t\r")
 			marker, rest := fenceMarker(line)
 			if fence != "" {
 				if strings.HasPrefix(marker, fence) && rest == "" {
@@ -82,8 +114,12 @@ func declarationLines(body string) iter.Seq2[int, string] {
 				}
 				continue
 			}
+			if comment, opened := strings.CutPrefix(line, "<!--"); opened {
+				inComment = !strings.Contains(comment, "-->")
+				continue
+			}
 			fence = marker
-			if !yield(lineNumber, line) {
+			if !yield(lineNumber, strings.TrimRight(line, " \t\r")) {
 				return
 			}
 		}
@@ -148,9 +184,21 @@ func addPath(seen map[string]bool, name string) error {
 		strings.ContainsFunc(name, unicode.IsControl) || strings.EqualFold(name, "CLAUDE.md") {
 		return fmt.Errorf("invalid workspace path %q", name)
 	}
-	if seen[name] {
+	key := foldPath(name)
+	if seen[key] {
 		return fmt.Errorf("duplicate file %q", name)
 	}
-	seen[name] = true
+	seen[key] = true
 	return nil
+}
+
+func foldPath(name string) string {
+	// Use the smallest rune in each Unicode simple-fold cycle as the map key.
+	return strings.Map(func(r rune) rune {
+		folded := r
+		for next := unicode.SimpleFold(r); next != r; next = unicode.SimpleFold(next) {
+			folded = min(folded, next)
+		}
+		return folded
+	}, name)
 }

@@ -102,7 +102,7 @@ system := set.System("review")
 memory, err := set.Memory(runtime)
 ```
 
-`workspace` and `runtime` are `fs.FS` values. Passing `nil` to `Memory` uses
+`workspace` and `runtime` must implement `fs.ReadLinkFS`. Passing `nil` to `Memory` uses
 the workspace. `System` includes the entire entry file, followed by the
 always-loaded files in declaration order and the selected skills in argument
 order. Each file has a `## <relative path>` header. `Skills` returns the skill
@@ -114,8 +114,8 @@ error naming the file. The optional byte limits cover raw file bytes, with the
 total shared by all static files and one memory snapshot.
 
 A disk workspace can have a `CLAUDE.md` symlink to `AGENTS.md` for other tools.
-With `embed.FS`, list the files explicitly or use a pattern that excludes the
-symlink. See [package documentation](agentfiles/doc.go).
+Use `os.Root.FS` when the disk workspace may change during a read. See
+[package documentation](agentfiles/doc.go).
 
 ### env
 

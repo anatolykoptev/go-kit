@@ -14,7 +14,7 @@ type byteBudget struct {
 	remaining int // -1 means unlimited.
 }
 
-func (b *byteBudget) read(fsys fs.FS, name string, maxChars int) (string, error) {
+func (b *byteBudget) read(fsys fs.ReadLinkFS, name string, maxChars int) (string, error) {
 	limit, capName := b.limit(maxChars)
 	raw, err := readRegular(fsys, name, limit)
 	if err != nil {
@@ -48,7 +48,7 @@ func (b byteBudget) limit(maxChars int) (int64, string) {
 	return size, capName
 }
 
-func readRegular(fsys fs.FS, name string, limit int64) ([]byte, error) {
+func readRegular(fsys fs.ReadLinkFS, name string, limit int64) ([]byte, error) {
 	if err := checkPath(fsys, name); err != nil {
 		return nil, err
 	}
@@ -67,13 +67,13 @@ func readRegular(fsys fs.FS, name string, limit int64) ([]byte, error) {
 // Check each component before opening the file, since Lstat follows symlinks
 // in the parent path. For a concurrently writable directory, use os.Root.FS
 // to keep the open confined even if a component changes after the check.
-func checkPath(fsys fs.FS, name string) error {
+func checkPath(fsys fs.ReadLinkFS, name string) error {
 	for i := 0; i < len(name); i++ {
 		if name[i] != '/' {
 			continue
 		}
 		prefix := name[:i]
-		info, err := fs.Lstat(fsys, prefix)
+		info, err := fsys.Lstat(prefix)
 		if err != nil {
 			return err
 		}
@@ -81,7 +81,7 @@ func checkPath(fsys fs.FS, name string) error {
 			return fmt.Errorf("%q is not a directory", prefix)
 		}
 	}
-	info, err := fs.Lstat(fsys, name)
+	info, err := fsys.Lstat(name)
 	if err != nil {
 		return err
 	}

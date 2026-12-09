@@ -10,6 +10,8 @@ import (
 
 const entryFile = "AGENTS.md"
 
+const symlinkMetadataRequired = "filesystem must implement fs.ReadLinkFS for symlink checks"
+
 // Options limits the raw bytes read from a workspace. Zero disables a limit.
 type Options struct {
 	MaxFileBytes  int // Maximum bytes in any one file.
@@ -25,7 +27,7 @@ type Skill struct {
 
 // Set holds a snapshot of the static prompt and the declarations for runtime memory.
 type Set struct {
-	static    fs.FS
+	static    fs.ReadLinkFS
 	system    string
 	skills    []Skill
 	skillText map[string]string
@@ -33,7 +35,8 @@ type Set struct {
 	budget    byteBudget
 }
 
-// Load reads AGENTS.md and every declared always-loaded file and skill from static.
+// Load reads AGENTS.md and every declared always-loaded file and skill from static,
+// which must implement [fs.ReadLinkFS].
 func Load(static fs.FS, opts Options) (*Set, error) {
 	if static == nil {
 		return nil, errors.New("agentfiles: static filesystem is nil")
@@ -41,12 +44,16 @@ func Load(static fs.FS, opts Options) (*Set, error) {
 	if opts.MaxFileBytes < 0 || opts.MaxTotalBytes < 0 {
 		return nil, errors.New("agentfiles: MaxFileBytes and MaxTotalBytes must be nonnegative")
 	}
+	workspace, ok := static.(fs.ReadLinkFS)
+	if !ok {
+		return nil, errors.New("agentfiles: static " + symlinkMetadataRequired)
+	}
 	remaining := opts.MaxTotalBytes
 	if remaining == 0 {
 		remaining = -1
 	}
 	budget := byteBudget{maxFile: opts.MaxFileBytes, remaining: remaining}
-	entry, err := budget.read(static, entryFile, 0)
+	entry, err := budget.read(workspace, entryFile, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -58,7 +65,7 @@ func Load(static fs.FS, opts Options) (*Set, error) {
 	var system strings.Builder
 	appendFile(&system, entryFile, entry)
 	for _, name := range declared.always {
-		body, err := budget.read(static, name, 0)
+		body, err := budget.read(workspace, name, 0)
 		if err != nil {
 			return nil, err
 		}
@@ -66,7 +73,7 @@ func Load(static fs.FS, opts Options) (*Set, error) {
 	}
 	skillText := make(map[string]string, len(declared.skills))
 	for _, skill := range declared.skills {
-		body, err := budget.read(static, skill.Path, 0)
+		body, err := budget.read(workspace, skill.Path, 0)
 		if err != nil {
 			return nil, err
 		}
@@ -75,7 +82,7 @@ func Load(static fs.FS, opts Options) (*Set, error) {
 		skillText[skill.Name] = section.String()
 	}
 	return &Set{
-		static:    static,
+		static:    workspace,
 		system:    system.String(),
 		skills:    declared.skills,
 		skillText: skillText,
@@ -111,16 +118,22 @@ func (s *Set) Skills() []Skill {
 }
 
 // Memory reads a fresh memory snapshot in declaration order. A nil mem uses the
-// static filesystem. Missing files are omitted. Any other read or cap error
-// returns an empty block and an error naming the file.
+// static filesystem. A non-nil mem must implement [fs.ReadLinkFS].
+// Missing files are omitted. Any other read or cap error returns an empty
+// block and an error naming the file.
 func (s *Set) Memory(mem fs.FS) (string, error) {
-	if mem == nil {
-		mem = s.static
+	runtime := s.static
+	if mem != nil {
+		var ok bool
+		runtime, ok = mem.(fs.ReadLinkFS)
+		if !ok {
+			return "", errors.New("agentfiles: memory " + symlinkMetadataRequired)
+		}
 	}
 	budget := s.budget
 	var block strings.Builder
 	for _, entry := range s.memory {
-		body, err := budget.read(mem, entry.path, entry.maxChars)
+		body, err := budget.read(runtime, entry.path, entry.maxChars)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}

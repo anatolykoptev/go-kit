@@ -2,6 +2,7 @@ package agentfiles
 
 import (
 	"io/fs"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -17,13 +18,14 @@ func FuzzParseEntry(f *testing.F) {
 		if err != nil {
 			return
 		}
-		seen := map[string]bool{entryFile: true}
+		seen := []string{entryFile}
 		checkPath := func(name string) {
 			t.Helper()
-			if seen[name] || !fs.ValidPath(name) || name == "." || strings.ContainsAny(name, "\\:") || strings.EqualFold(name, "CLAUDE.md") {
+			duplicate := slices.ContainsFunc(seen, func(other string) bool { return strings.EqualFold(other, name) })
+			if duplicate || !fs.ValidPath(name) || name == "." || strings.ContainsAny(name, "\\:") || strings.EqualFold(name, "CLAUDE.md") {
 				t.Fatalf("parser accepted a duplicate or invalid path %q", name)
 			}
-			seen[name] = true
+			seen = append(seen, name)
 		}
 		for _, name := range decl.always {
 			checkPath(name)
