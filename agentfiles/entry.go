@@ -26,51 +26,74 @@ type declarations struct {
 	memory []memoryFile
 }
 
-func parseEntry(body string) (declarations, error) {
+// refuseHiddenBlocks rejects the Markdown constructs that could hide a declaration from a reader or show one to the
+// parser that a reader takes for an example: HTML comments and fenced code blocks.
+func refuseHiddenBlocks(body string) error {
 	if strings.Contains(body, "<!--") {
-		return declarations{}, errors.New("comments are not supported in AGENTS.md (delete a line to disable it)")
+		return errors.New("comments are not supported in AGENTS.md (delete a line to disable it)")
 	}
+	for raw := range strings.SplitSeq(body, "\n") {
+		if t := strings.TrimSpace(raw); strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
+			return errors.New("fenced code blocks are not supported in AGENTS.md (keep examples out of the entry file)")
+		}
+	}
+	return nil
+}
 
-	var decl declarations
-	seen := map[string]bool{foldPath(entryFile): true}
-	headings := make(map[string]bool)
-	var heading string
+func parseEntry(body string) (declarations, error) {
+	if err := refuseHiddenBlocks(body); err != nil {
+		return declarations{}, err
+	}
+	p := entryParser{seen: map[string]bool{foldPath(entryFile): true}, headings: map[string]bool{}}
 	lineNumber := 0
 	for raw := range strings.SplitSeq(body, "\n") {
 		lineNumber++
-		line := strings.TrimSuffix(raw, "\r")
-		switch line {
-		case alwaysHeading, skillsHeading, memoryHeading:
-			if headings[line] {
-				return declarations{}, fmt.Errorf("line %d: duplicate heading %s", lineNumber, line)
-			}
-			headings[line] = true
-			heading = line
-		case "---", "***", "___":
-			heading = ""
-		default:
-			if isHeading(line) {
-				heading = ""
-				continue
-			}
-			if heading == "" || strings.TrimSpace(line) == "" {
-				continue
-			}
-			item, err := declarationItem(line)
-			if err != nil {
-				return declarations{}, fmt.Errorf("line %d: %w", lineNumber, err)
-			}
-			if err := decl.add(seen, heading, item); err != nil {
-				return declarations{}, fmt.Errorf("line %d: %w", lineNumber, err)
-			}
+		if err := p.line(strings.TrimSuffix(raw, "\r")); err != nil {
+			return declarations{}, fmt.Errorf("line %d: %w", lineNumber, err)
 		}
 	}
 	for _, required := range []string{alwaysHeading, skillsHeading} {
-		if !headings[required] {
+		if !p.headings[required] {
 			return declarations{}, fmt.Errorf("missing heading %s", required)
 		}
 	}
-	return decl, nil
+	return p.decl, nil
+}
+
+// entryParser is parseEntry's state: the declarations so far, the paths seen (case-folded), the declaration
+// headings met and the section the current line belongs to ("" outside one).
+type entryParser struct {
+	decl     declarations
+	seen     map[string]bool
+	headings map[string]bool
+	heading  string
+}
+
+func (p *entryParser) line(line string) error {
+	switch line {
+	case alwaysHeading, skillsHeading, memoryHeading:
+		if p.headings[line] {
+			return fmt.Errorf("duplicate heading %s", line)
+		}
+		p.headings[line] = true
+		p.heading = line
+		return nil
+	case "---", "***", "___":
+		p.heading = ""
+		return nil
+	}
+	if isHeading(line) {
+		p.heading = ""
+		return nil
+	}
+	if p.heading == "" || strings.TrimSpace(line) == "" {
+		return nil
+	}
+	item, err := declarationItem(line)
+	if err != nil {
+		return err
+	}
+	return p.decl.add(p.seen, p.heading, item)
 }
 
 func isHeading(line string) bool {

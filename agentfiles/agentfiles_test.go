@@ -52,7 +52,7 @@ func TestLoadDeclarations(t *testing.T) {
 		{name: "memory traversal", entry: emptyEntry + "## Memory\n- ../A.md (10)\n", wantErr: "../A.md"},
 		{name: "memory duplicate", entry: emptyEntry + "## Memory\n- memory/A.md (10)\n- memory/A.md (20)\n", wantErr: "memory/A.md"},
 		{name: "prose in section", entry: emptyEntry + "\nProse\n- skills/a.md\n", wantErr: "line 5:"},
-		{name: "fence in section", entry: emptyEntry + "```md\n- skills/a.md\n```\n", wantErr: "line 4:"},
+		{name: "fence in section", entry: emptyEntry + "```md\n- skills/a.md\n```\n", wantErr: "fenced code blocks are not supported in AGENTS.md"},
 		{name: "nested bullet", entry: emptyEntry + "- skills/a.md\n  - skills/nested.md\n", wantErr: "line 5:"},
 		{name: "deep indentation", entry: emptyEntry + "    - skills/a.md\n", wantErr: "line 4:"},
 		{name: "tab-indented bullet", entry: emptyEntry + "\t+ skills/a.md\n", wantErr: "line 4:"},
@@ -62,6 +62,9 @@ func TestLoadDeclarations(t *testing.T) {
 		{name: "commented heading", entry: "<!--\n## Skills\n-->\n## Always loaded\n", wantErr: "comments are not supported in AGENTS.md"},
 		{name: "list item opens comment", entry: emptyEntry + "- skills/a.md — example <!--\n## Memory\n- memory/hidden.md (40)\n-->\n", wantErr: "comments are not supported in AGENTS.md"},
 		{name: "comment marker in fenced code", entry: "```md\n<!--\n```\n" + emptyEntry, wantErr: "comments are not supported in AGENTS.md"},
+		// Mutant: drop the fence refusal in parseEntry; the example section below is then read as live declarations.
+		{name: "fenced example section", entry: emptyEntry + "# Examples\n```md\n## Memory\n- memory/example.md (40)\n---\n```\n", wantErr: "fenced code blocks are not supported in AGENTS.md"},
+		{name: "tilde fence", entry: emptyEntry + "~~~\nx\n~~~\n", wantErr: "fenced code blocks are not supported in AGENTS.md"},
 		{name: "comment marker in trailing inline code", entry: emptyEntry + "# Notes\nExample: `<!--`", wantErr: "comments are not supported in AGENTS.md"},
 	}
 	for _, tc := range cases {

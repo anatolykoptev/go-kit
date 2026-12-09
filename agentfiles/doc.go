@@ -7,7 +7,7 @@
 // require a character cap in parentheses. A column-zero # heading, one of the
 // exact breaks "---", "***", or "___", or EOF ends a section. Any other line in a
 // section is an error. Delete a declaration line to disable it. A comment opener
-// ("<!--") anywhere in AGENTS.md causes Load to fail. Paths must be unique under
+// ("<!--") or a fenced code block (``` or ~~~) anywhere in AGENTS.md causes Load to fail. Paths must be unique under
 // Unicode case folding, including AGENTS.md.
 //
 //	# Assistant
