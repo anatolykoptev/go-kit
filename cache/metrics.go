@@ -81,9 +81,9 @@ func WithMetrics(reg prometheus.Registerer, name string) *MetricsConfig {
 // The returned unregister func removes all collectors from mc.reg (Cache.Close
 // calls it). It captures only the collectors and the registerer — never c —
 // so storing it on the Cache cannot pin the Cache either. The unregister
-// body runs once (sync.Once): a second call (finalizer-triggered Close after
-// an explicit Close) is a silent no-op, so the one-shot warning below cannot
-// fire twice for what is a normal, documented double Close.
+// body runs once (sync.Once): a second call (a second explicit Close) is
+// a silent no-op, so the one-shot warning below cannot fire twice for what
+// is a normal, documented double Close.
 //
 // The once is FINAL — there is no retry. A collector whose Unregister
 // returned false is NOT retried by a later call: the standard Prometheus
