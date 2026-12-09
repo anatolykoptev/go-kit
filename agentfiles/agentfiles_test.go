@@ -65,6 +65,7 @@ func TestLoadDeclarations(t *testing.T) {
 		// Mutant: drop the fence refusal in parseEntry; the example section below is then read as live declarations.
 		{name: "fenced example section", entry: emptyEntry + "# Examples\n```md\n## Memory\n- memory/example.md (40)\n---\n```\n", wantErr: "fenced code blocks are not supported in AGENTS.md"},
 		{name: "tilde fence", entry: emptyEntry + "~~~\nx\n~~~\n", wantErr: "fenced code blocks are not supported in AGENTS.md"},
+		{name: "blockquoted fence", entry: emptyEntry + "# Examples\n> ```\n> - x.md\n> ```\n", wantErr: "fenced code blocks are not supported in AGENTS.md"},
 		{name: "comment marker in trailing inline code", entry: emptyEntry + "# Notes\nExample: `<!--`", wantErr: "comments are not supported in AGENTS.md"},
 	}
 	for _, tc := range cases {

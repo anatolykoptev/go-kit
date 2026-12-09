@@ -32,10 +32,9 @@ func refuseHiddenBlocks(body string) error {
 	if strings.Contains(body, "<!--") {
 		return errors.New("comments are not supported in AGENTS.md (delete a line to disable it)")
 	}
-	for raw := range strings.SplitSeq(body, "\n") {
-		if t := strings.TrimSpace(raw); strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
-			return errors.New("fenced code blocks are not supported in AGENTS.md (keep examples out of the entry file)")
-		}
+	// Any fence marker counts, wherever it sits: a fence inside a blockquote or list item is still a fence.
+	if strings.Contains(body, "```") || strings.Contains(body, "~~~") {
+		return errors.New("fenced code blocks are not supported in AGENTS.md (keep examples out of the entry file)")
 	}
 	return nil
 }
