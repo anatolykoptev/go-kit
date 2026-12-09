@@ -1,0 +1,245 @@
+package agentfiles_test
+
+import (
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/anatolykoptev/go-kit/agentfiles"
+)
+
+const emptyEntry = "## Always loaded\n\n## Skills\n"
+
+func TestLoadDeclarations(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name, entry, wantErr string
+	}{
+		{name: "empty sections", entry: emptyEntry},
+		{name: "missing entry", wantErr: "AGENTS.md"},
+		{name: "missing always loaded", entry: "## Skills\n", wantErr: "## Always loaded"},
+		{name: "missing skills", entry: "## Always loaded\n", wantErr: "## Skills"},
+		{name: "duplicate heading", entry: emptyEntry + "## Skills\n", wantErr: "duplicate heading"},
+		{name: "empty list item", entry: emptyEntry + "- \n", wantErr: "empty file declaration"},
+		{name: "duplicate file", entry: "## Always loaded\n- SOUL.md\n- SOUL.md\n## Skills\n", wantErr: "SOUL.md"},
+		{name: "duplicate across sections", entry: "## Always loaded\n- skills/a.md\n## Skills\n- skills/a.md\n", wantErr: "skills/a.md"},
+		{name: "duplicate entry", entry: "## Always loaded\n- AGENTS.md\n## Skills\n", wantErr: "AGENTS.md"},
+		{name: "alias", entry: "## Always loaded\n- CLAUDE.md\n## Skills\n", wantErr: "CLAUDE.md"},
+		{name: "traversal", entry: "## Always loaded\n- notes/../SOUL.md\n## Skills\n", wantErr: "notes/../SOUL.md"},
+		{name: "absolute", entry: "## Always loaded\n- /SOUL.md\n## Skills\n", wantErr: "/SOUL.md"},
+		{name: "Windows path", entry: "## Always loaded\n- C:\\SOUL.md\n## Skills\n", wantErr: "C:"},
+		{name: "missing always file", entry: "## Always loaded\n- MISSING.md\n## Skills\n", wantErr: "MISSING.md"},
+		{name: "missing skill file", entry: emptyEntry + "- skills/missing.md\n", wantErr: "skills/missing.md"},
+		{name: "nested skill", entry: emptyEntry + "- skills/topic/a.md\n", wantErr: "skills/topic/a.md"},
+		{name: "memory cap missing", entry: emptyEntry + "## Memory\n- memory/A.md\n", wantErr: "memory/A.md"},
+		{name: "memory cap invalid", entry: emptyEntry + "## Memory\n- memory/A.md (0)\n", wantErr: "memory/A.md"},
+		{name: "memory cap overflow", entry: emptyEntry + "## Memory\n- memory/A.md (999999999999999999999)\n", wantErr: "memory/A.md"},
+		{name: "memory traversal", entry: emptyEntry + "## Memory\n- ../A.md (10)\n", wantErr: "../A.md"},
+		{name: "memory duplicate", entry: emptyEntry + "## Memory\n- memory/A.md (10)\n- memory/A.md (20)\n", wantErr: "memory/A.md"},
+		{name: "fenced heading ignored", entry: "```md\n## Skills\n```\n## Always loaded\n", wantErr: "## Skills"},
+		{name: "CRLF and prose", entry: "Intro\r\n## Always loaded\r\n- SOUL.md\r\n\r\nProse\r\n- other.md\r\n## Skills\r\n"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			root := fstest.MapFS{
+				"SOUL.md":     {Data: []byte("soul")},
+				"skills/a.md": {Data: []byte("skill")},
+				"CLAUDE.md":   {Data: []byte(emptyEntry)},
+			}
+			if tc.entry != "" {
+				root["AGENTS.md"] = &fstest.MapFile{Data: []byte(tc.entry)}
+			}
+			_, err := agentfiles.Load(root, agentfiles.Options{})
+			if tc.wantErr == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+			} else if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("Load error = %v, want error containing %q", err, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestLoadDirFS(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	entry := "## Always loaded\n- SOUL.md\n## Skills\n"
+	writeFile(t, dir, "AGENTS.md", entry)
+	writeFile(t, dir, "SOUL.md", "Identity")
+	if err := os.Symlink("AGENTS.md", filepath.Join(dir, "CLAUDE.md")); err != nil {
+		t.Fatal(err)
+	}
+	root := os.DirFS(dir)
+	if _, err := agentfiles.Load(root, agentfiles.Options{}); err != nil {
+		t.Fatal(err)
+	}
+
+	outside := t.TempDir()
+	writeFile(t, outside, "OUTSIDE.md", "outside text")
+	if err := os.Symlink(filepath.Join(outside, "OUTSIDE.md"), filepath.Join(dir, "leaf.md")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(dir, "nested")); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"leaf.md", "nested/OUTSIDE.md"} {
+		writeFile(t, dir, "AGENTS.md", "## Always loaded\n- "+name+"\n## Skills\n")
+		if _, err := agentfiles.Load(root, agentfiles.Options{}); err == nil || !strings.Contains(err.Error(), name) {
+			t.Fatalf("Load error = %v, want error for %s", err, name)
+		}
+	}
+}
+
+func TestByteCaps(t *testing.T) {
+	t.Parallel()
+
+	entry := emptyEntry + "- skills/a.md\n"
+	root := fstest.MapFS{
+		"AGENTS.md":   {Data: []byte(entry)},
+		"skills/a.md": {Data: []byte("a")},
+	}
+	cases := []struct {
+		name    string
+		opts    agentfiles.Options
+		wantErr string
+	}{
+		{name: "exact limits", opts: agentfiles.Options{MaxFileBytes: len(entry), MaxTotalBytes: len(entry) + 1}},
+		{name: "entry per-file cap", opts: agentfiles.Options{MaxFileBytes: len(entry) - 1}, wantErr: "AGENTS.md"},
+		{name: "skill total cap", opts: agentfiles.Options{MaxTotalBytes: len(entry)}, wantErr: "skills/a.md"},
+		{name: "negative cap", opts: agentfiles.Options{MaxTotalBytes: -1}, wantErr: "MaxTotalBytes"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			_, err := agentfiles.Load(root, tc.opts)
+			if tc.wantErr == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+			} else if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("Load error = %v, want error containing %q", err, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestMemory(t *testing.T) {
+	t.Parallel()
+
+	entry := emptyEntry + "## Memory\n- memory/A.md (2)\n- memory/B.md (1)\n"
+	static := fstest.MapFS{
+		"AGENTS.md":   {Data: []byte(entry)},
+		"memory/A.md": {Data: []byte("ab")},
+	}
+	set, err := agentfiles.Load(static, agentfiles.Options{MaxTotalBytes: len(entry) + len("é😺")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkMemory := func(mem fs.FS, want string) {
+		t.Helper()
+		got, err := set.Memory(mem)
+		if err != nil || got != want {
+			t.Fatalf("Memory = %q, %v, want %q", got, err, want)
+		}
+	}
+	checkMemory(nil, "## memory/A.md\n\nab")
+	checkMemory(fstest.MapFS{}, "")
+
+	runtime := fstest.MapFS{"memory/A.md": {Data: []byte("é😺")}}
+	checkMemory(runtime, "## memory/A.md\n\né😺")
+	runtime["memory/A.md"].Data = []byte("ok")
+	checkMemory(runtime, "## memory/A.md\n\nok")
+	runtime["memory/B.md"] = &fstest.MapFile{Data: []byte("b")}
+	checkMemory(runtime, "## memory/A.md\n\nok\n\n## memory/B.md\n\nb")
+
+	runtime["memory/A.md"].Data = []byte("abc")
+	if got, err := set.Memory(runtime); got != "" || err == nil || !strings.Contains(err.Error(), `"memory/A.md" exceeds character cap`) {
+		t.Fatalf("Memory = %q, %v, want character cap error naming memory/A.md", got, err)
+	}
+	runtime["memory/A.md"].Data = []byte("é😺")
+	if got, err := set.Memory(runtime); got != "" || err == nil || !strings.Contains(err.Error(), `"memory/B.md" exceeds total byte cap`) {
+		t.Fatalf("Memory = %q, %v, want total byte cap error naming memory/B.md", got, err)
+	}
+}
+
+func TestMissingStaticFileWrapsError(t *testing.T) {
+	t.Parallel()
+	_, err := agentfiles.Load(fstest.MapFS{}, agentfiles.Options{})
+	if !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("Load error = %v, want fs.ErrNotExist", err)
+	}
+}
+
+func TestSystemGolden(t *testing.T) {
+	t.Parallel()
+
+	root := fstest.MapFS{
+		"AGENTS.md": {Data: []byte(`# Workspace
+
+Talk to the owner.
+
+## Always loaded
+- TOOLS.md
+- SOUL.md
+
+## Skills
+- skills/review.md — when reviewing
+- skills/search.md
+
+## Memory
+- memory/USER.md (50)`)},
+		"SOUL.md":          {Data: []byte("Keep it short.")},
+		"TOOLS.md":         {Data: []byte("Look up facts.")},
+		"skills/review.md": {Data: []byte("Check the diff.\n")},
+		"skills/search.md": {Data: []byte("Find the source.")},
+	}
+	set, err := agentfiles.Load(root, agentfiles.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantSkills := []agentfiles.Skill{
+		{Name: "review", Path: "skills/review.md", When: "when reviewing"},
+		{Name: "search", Path: "skills/search.md"},
+	}
+	skills := set.Skills()
+	if !slices.Equal(skills, wantSkills) {
+		t.Fatalf("Skills = %#v, want %#v", skills, wantSkills)
+	}
+	skills[0] = agentfiles.Skill{}
+	if !slices.Equal(set.Skills(), wantSkills) {
+		t.Fatal("caller changed the skill catalog")
+	}
+
+	golden, err := os.ReadFile("testdata/system.golden")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stable := set.System()
+	if !strings.HasPrefix(string(golden), stable+"\n\n## skills/search.md\n") {
+		t.Fatalf("unexpected stable prefix:\n%s", stable)
+	}
+	root["SOUL.md"].Data = []byte("edit after load")
+	got := set.System("search", "unknown", "review", "search")
+	if got != string(golden) {
+		t.Fatalf("System = %q\nwant      %q", got, golden)
+	}
+	if got != set.System("search", "review") {
+		t.Fatal("prompt changed with identical selected skills")
+	}
+}
+
+func writeFile(t *testing.T, dir, name, content string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
