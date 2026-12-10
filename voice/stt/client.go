@@ -81,7 +81,8 @@ func WithTimeout(timeout time.Duration) Option {
 // WithHTTPClient replaces the HTTP client (transport, proxy, TLS, timeout).
 // Use it to pass a guarded transport when [Client.TranscribeURL] receives URLs
 // you do not control. A timeout set via [WithTimeout] is applied to the new
-// client regardless of option order; the caller's client is never mutated.
+// client regardless of option order within the same option batch; the
+// caller's client is never mutated.
 func WithHTTPClient(hc *http.Client) Option {
 	return func(c *Client) {
 		if hc != nil {
