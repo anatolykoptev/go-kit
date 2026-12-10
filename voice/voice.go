@@ -144,10 +144,14 @@ func (p *EdgeProvider) IsAvailable() bool {
 	return err == nil
 }
 
-// exitStatus renders a command error without any command output; "canceled"
-// when the context ended (the process was killed by it).
+// exitStatus renders a command error without any command output:
+// "deadline_exceeded" when the context deadline passed, "canceled" when the
+// context was canceled (the process was killed by it).
 func exitStatus(ctx context.Context, err error) string {
-	if ctx.Err() != nil {
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		if errors.Is(ctxErr, context.DeadlineExceeded) {
+			return "deadline_exceeded"
+		}
 		return "canceled"
 	}
 	var ee *exec.ExitError

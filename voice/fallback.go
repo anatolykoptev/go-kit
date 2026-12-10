@@ -71,10 +71,11 @@ func NewProviderFromSettings(s Settings) Provider {
 
 // EdgeReserve is the slice of the caller's deadline that [FallbackProvider]
 // keeps for the fallback: the primary runs under (deadline - EdgeReserve).
-// Sized from measurements of edge-tts with a Russian neural voice: 54.7 s for 2000 runes (+1.2 s ffmpeg) and 100.2 s for 4000 runes
-// (+4.4 s ffmpeg); a 2000-rune Gemini request took ~35 s. With a 120 s caller
-// deadline, 60 s covers an edge run for the 2000 runes Gemini accepts; longer
-// text skips Gemini and edge gets the whole deadline.
+// Sized from measurements of edge-tts with a Russian neural voice: 54.7 s for
+// 2000 runes (+1.2 s ffmpeg) and 100.2 s for 4000 runes (+4.4 s ffmpeg); a
+// 2000-rune Gemini request took ~35 s. With a 120 s caller deadline, 60 s
+// covers an edge run for the 2000 runes Gemini accepts; longer text skips
+// Gemini and edge gets the whole deadline.
 //
 // The reserve applies only inside FallbackProvider: a bare [GeminiProvider]
 // gets the caller's full deadline.
