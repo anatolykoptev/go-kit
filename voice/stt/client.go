@@ -28,6 +28,7 @@ type Client struct {
 	apiKey          string
 	tempDir         string
 	maxDownload     int64
+	timeout         time.Duration
 }
 
 // Option configures the Client.
@@ -59,6 +60,7 @@ func (c *Client) With(opts ...Option) *Client {
 	for _, opt := range opts {
 		opt(&cp)
 	}
+	cp.applyTimeout()
 	return &cp
 }
 
@@ -67,18 +69,17 @@ func WithFormat(format string) Option {
 	return func(c *Client) { c.format = format }
 }
 
-// WithTimeout sets the HTTP request timeout (default: 60s).
+// WithTimeout sets the HTTP request timeout (default: 60s). It is order-
+// independent: [New] applies it to the HTTP client after all options ran, so a
+// later [WithHTTPClient] does not drop it.
 func WithTimeout(timeout time.Duration) Option {
-	return func(c *Client) {
-		hc := *c.http // copy: never mutate a client the caller supplied
-		hc.Timeout = timeout
-		c.http = &hc
-	}
+	return func(c *Client) { c.timeout = timeout }
 }
 
 // WithHTTPClient replaces the HTTP client (transport, proxy, TLS, timeout).
 // Use it to pass a guarded transport when [Client.TranscribeURL] receives URLs
-// you do not control. Apply [WithTimeout] after it to override its timeout.
+// you do not control. A timeout set via [WithTimeout] is applied to the new
+// client regardless of option order; the caller's client is never mutated.
 func WithHTTPClient(hc *http.Client) Option {
 	return func(c *Client) {
 		if hc != nil {
@@ -88,7 +89,8 @@ func WithHTTPClient(hc *http.Client) Option {
 }
 
 // WithMaxDownload caps the size of audio fetched by TranscribeURL (default
-// 256 MiB); larger downloads fail with ErrResponseTooLarge.
+// 256 MiB); larger downloads fail with ErrResponseTooLarge. A non-positive n
+// silently keeps the default.
 func WithMaxDownload(n int64) Option {
 	return func(c *Client) { c.maxDownload = n }
 }
@@ -206,7 +208,20 @@ func New(baseURL string, opts ...Option) *Client {
 	for _, opt := range opts {
 		opt(c)
 	}
+	c.applyTimeout()
 	return c
+}
+
+// applyTimeout sets the WithTimeout value on a private copy of the HTTP
+// client, after all options ran, so option order cannot drop the timeout and
+// a caller-supplied client is never mutated.
+func (c *Client) applyTimeout() {
+	if c.timeout <= 0 {
+		return
+	}
+	hc := *c.http
+	hc.Timeout = c.timeout
+	c.http = &hc
 }
 
 // IsAvailable checks if the STT service is reachable.
