@@ -36,6 +36,9 @@ func TestTranscribeURLDownloadTimeout(t *testing.T) {
 // TestWithTempDirUsed verifies that WithTempDir causes temp files to be
 // created in the configured directory.
 func TestWithTempDirUsed(t *testing.T) {
+	// Isolate the system temp dir so the leak scan below never sees stale
+	// stt-voice-* files from other runs on a shared machine.
+	t.Setenv("TMPDIR", t.TempDir())
 	tmpDir := t.TempDir()
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -55,7 +58,7 @@ func TestWithTempDirUsed(t *testing.T) {
 	// download + temp file creation work; only the temp dir content matters.
 	_, _ = c.TranscribeURL(context.Background(), srv.URL)
 
-	// Verify no temp files leaked in the system temp dir.
+	// Verify no temp files leaked in the (isolated) system temp dir.
 	systemTmp := os.TempDir()
 	entries, _ := os.ReadDir(systemTmp)
 	for _, e := range entries {

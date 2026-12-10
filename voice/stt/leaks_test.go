@@ -118,6 +118,18 @@ func TestRequestErrorsNeverWrapURLError(t *testing.T) {
 	if _, err := New("http://bad host/bot" + fakeToken).Models(context.Background()); err == nil || strings.Contains(err.Error(), "SECRET") {
 		t.Errorf("invalid base URL error leaks: %v", err)
 	}
+	// Mutation: replace stripURLError(err) with the bare err on the
+	// create-request path of postTranscription (voice/stt/multipart.go) and
+	// this case goes RED: the *url.Error from url.Parse carries the URL text.
+	badBase := New("http://exa\x7fmple.invalid")
+	if err := call(badBase, "transcribe", audioFile(t)); err == nil {
+		t.Errorf("unparseable base URL: want error, got nil")
+	} else {
+		var ue *url.Error
+		if strings.Contains(err.Error(), "exa") || errors.As(err, &ue) {
+			t.Errorf("create-request error leaks the URL: %q (url.Error in chain: %v)", err, errors.As(err, &ue))
+		}
+	}
 	if _, err := buildStreamURL("ht tp://x/bot"+fakeToken, StreamParams{}); err == nil || strings.Contains(err.Error(), "SECRET") {
 		t.Errorf("invalid stream URL error leaks: %v", err)
 	}
