@@ -28,7 +28,8 @@ type Client struct {
 	apiKey          string
 	tempDir         string
 	maxDownload     int64
-	timeout         time.Duration
+	timeout         time.Duration // set by WithTimeout; applied by applyTimeout
+	timeoutSet      bool          // WithTimeout ran in the current option batch
 }
 
 // Option configures the Client.
@@ -57,6 +58,7 @@ func WithPrompt(prompt string) Option {
 // HTTP client, retry config and circuit breaker; the original is unchanged.
 func (c *Client) With(opts ...Option) *Client {
 	cp := *c
+	cp.timeoutSet = false // a timeout from an earlier batch is already on c.http
 	for _, opt := range opts {
 		opt(&cp)
 	}
@@ -73,7 +75,7 @@ func WithFormat(format string) Option {
 // independent: [New] applies it to the HTTP client after all options ran, so a
 // later [WithHTTPClient] does not drop it.
 func WithTimeout(timeout time.Duration) Option {
-	return func(c *Client) { c.timeout = timeout }
+	return func(c *Client) { c.timeout, c.timeoutSet = timeout, true }
 }
 
 // WithHTTPClient replaces the HTTP client (transport, proxy, TLS, timeout).
@@ -212,11 +214,13 @@ func New(baseURL string, opts ...Option) *Client {
 	return c
 }
 
-// applyTimeout sets the WithTimeout value on a private copy of the HTTP
-// client, after all options ran, so option order cannot drop the timeout and
-// a caller-supplied client is never mutated.
+// applyTimeout sets the WithTimeout value (zero and negative included, as
+// http.Client reads them) on a private copy of the HTTP client, after all
+// options of the batch ran, so option order cannot drop the timeout and a
+// caller-supplied client is never mutated. Without WithTimeout in the batch the
+// HTTP client keeps its own timeout.
 func (c *Client) applyTimeout() {
-	if c.timeout <= 0 {
+	if !c.timeoutSet {
 		return
 	}
 	hc := *c.http
