@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.97.29](https://github.com/anatolykoptev/go-kit/compare/v0.97.28...v0.97.29) (2026-12-11)
+
+
+### Fixed
+
+* **voice/stt:** timeout survives option order; cover the request-error path ([#277](https://github.com/anatolykoptev/go-kit/issues/277)) ([#345](https://github.com/anatolykoptev/go-kit/issues/345)) ([e58566f](https://github.com/anatolykoptev/go-kit/commit/e58566f9ccf8a810bcdf57c6c008f342edab22e4))
+* **voice:** report an expired deadline as deadline_exceeded, not canceled ([#275](https://github.com/anatolykoptev/go-kit/issues/275)) ([#344](https://github.com/anatolykoptev/go-kit/issues/344)) ([c9c2fa8](https://github.com/anatolykoptev/go-kit/commit/c9c2fa8a06463165e19a61eaede7660770249c78))
+
+
+### Documentation
+
+* **cache:** the once-guarded metrics unregister is final; pin it with a test ([#338](https://github.com/anatolykoptev/go-kit/issues/338)) ([#340](https://github.com/anatolykoptev/go-kit/issues/340)) ([f357713](https://github.com/anatolykoptev/go-kit/commit/f357713c45a9bbc293c15b22f1ae2a7231bf9588))
+* **cache:** the second metrics unregister call is a second explicit Close ([#343](https://github.com/anatolykoptev/go-kit/issues/343)) ([a43960f](https://github.com/anatolykoptev/go-kit/commit/a43960fc6b6f860e2b83e8935710ef58b0a130da))
+
 ## [0.97.28](https://github.com/anatolykoptev/go-kit/compare/v0.97.27...v0.97.28) (2026-12-09)
 
 
