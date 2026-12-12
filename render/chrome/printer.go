@@ -2,7 +2,9 @@ package chrome
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"sync"
 
@@ -89,7 +91,8 @@ func (p *Printer) rotationCount() int {
 	return p.rotations
 }
 
-// NewPrinter returns a Printer for the given CDP endpoint.
+// NewPrinter returns a Printer for an HTTP(S) Chrome discovery address or a
+// browser-level WS(S) endpoint. Pass the full endpoint supplied by the browser.
 // The browser connection is established lazily on first Print call.
 func NewPrinter(cdpURL string) *Printer {
 	return &Printer{cdpURL: cdpURL}
@@ -222,19 +225,39 @@ func (p *Printer) Print(ctx context.Context, html string, opts PDFOptions) ([]by
 // The probe uses the caller's ctx so that caller deadlines propagate; the browser
 // contexts themselves use context.Background so they outlive a single Print call.
 func (p *Printer) initLocked(ctx context.Context) error {
-	if err := probeCDP(ctx, p.cdpURL); err != nil {
+	endpoint, err := url.Parse(p.cdpURL)
+	if err != nil {
+		return errors.New("invalid CDPURL")
+	}
+	var allocatorOptions []chromedp.RemoteAllocatorOption
+	if endpoint.Scheme == "ws" || endpoint.Scheme == "wss" {
+		// A full browser WebSocket may have a provider-specific path and query.
+		allocatorOptions = append(allocatorOptions, chromedp.NoModifyURL)
+	} else {
+		if err := probeCDP(ctx, p.cdpURL); err != nil {
+			return err
+		}
+		p.probeCount++
+	}
+	if err := ctx.Err(); err != nil {
 		return err
 	}
-	p.probeCount++
-	allocCtx, allocCancel := chromedp.NewRemoteAllocator(context.Background(), p.cdpURL)
+	allocCtx, allocCancel := chromedp.NewRemoteAllocator(context.Background(), p.cdpURL, allocatorOptions...)
 	browserCtx, browserCancel := chromedp.NewContext(allocCtx)
 
 	// Force first connect so we fail fast if the browser attach doesn't work,
-	// rather than on the first Print.
-	if err := chromedp.Run(browserCtx); err != nil {
+	// rather than on the first Print. The caller controls this initial attach,
+	// and a successful browser context remains available to later Print calls.
+	stopCancel := context.AfterFunc(ctx, browserCancel)
+	attachErr := chromedp.Run(browserCtx)
+	stopCancel()
+	if ctx.Err() != nil {
+		attachErr = ctx.Err()
+	}
+	if attachErr != nil {
 		browserCancel()
 		allocCancel()
-		return fmt.Errorf("chromedp attach: %w", err)
+		return fmt.Errorf("chromedp attach: %w", attachErr)
 	}
 
 	p.browserCtx = browserCtx
