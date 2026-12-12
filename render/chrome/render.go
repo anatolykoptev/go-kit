@@ -1,6 +1,12 @@
 // Package chrome provides a headless-Chrome PDF and image rendering adapter
 // built on chromedp. It composes render/html.RenderHTML for markdown→HTML
 // and then uses the Chrome DevTools Protocol for HTML→PDF/image conversion.
+//
+// Set CDPURL to the HTTP(S) discovery address of a running Chrome instance or
+// use the complete browser WebSocket supplied by a [hosted Chrome session].
+// Keep authenticated WebSocket addresses in private configuration.
+//
+// [hosted Chrome session]: https://cloudbrowser.tv/virtual-browser
 package chrome
 
 import (
@@ -16,8 +22,8 @@ import (
 
 // PDFOptions configures headless-Chrome PDF rendering.
 type PDFOptions struct {
-	// CDPURL is the Chrome DevTools Protocol endpoint (e.g. "http://172.19.0.5:9222").
-	// Required; no local Chrome is spawned.
+	// CDPURL is a Chrome DevTools Protocol HTTP(S) discovery address or a
+	// browser-level WS(S) endpoint. It is required; no local Chrome is spawned.
 	CDPURL string
 	// HeaderText appears in the top-right of each page. Defaults to empty
 	// (no header text); callers opt in by setting a non-empty value.

@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -48,6 +50,42 @@ func TestPrinter_UnreachableCDP(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "unreachable") {
 		t.Errorf("expected error to mention 'unreachable', got: %v", err)
+	}
+}
+
+func TestPrinter_DirectWebSocketUsesSuppliedEndpoint(t *testing.T) {
+	type request struct {
+		URI     string
+		Upgrade string
+	}
+	requests := make(chan request, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case requests <- request{URI: r.URL.RequestURI(), Upgrade: r.Header.Get("Upgrade")}:
+		default:
+		}
+		http.Error(w, "fixture rejects the upgrade", http.StatusBadRequest)
+	}))
+	defer server.Close()
+	const endpoint = "/browser/session?fixture=one%2Ftwo"
+	printer := NewPrinter(strings.Replace(server.URL, "http://", "ws://", 1) + endpoint)
+	defer printer.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if _, err := printer.Print(ctx, "<p>Test page</p>", PDFOptions{}); err == nil {
+		t.Fatal("expected the fixture's refused upgrade to fail")
+	}
+	select {
+	case got := <-requests:
+		if got.URI != endpoint || !strings.EqualFold(got.Upgrade, "websocket") {
+			t.Fatalf("requested protocol/path was changed: %+v", got)
+		}
+	default:
+		t.Fatal("the WebSocket upgrade request never reached the fixture")
+	}
+	if printer.probeCount != 0 {
+		t.Fatalf("an explicit WebSocket attempted %d discovery probes", printer.probeCount)
 	}
 }
 
