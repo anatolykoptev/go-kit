@@ -299,6 +299,13 @@ func pandocConvert(ctx context.Context, content, inputFmt string, toc, rawTypstP
 	return sanitizeTypstFromPandoc(strings.Join(filtered, "\n")), nil
 }
 
+// Both the code-span scanner and the remote-image rewrite must consume the
+// full image call, including escaped quotes in paths and descriptions.
+const (
+	pandocImageOpen = `(?:#|(#(?:figure|box)\())image\("`
+	pandocImageArgs = `(?:[^"\\\n]|\\.)+"(?:, alt: "(?:[^"\\\n]|\\.)*")?\)`
+)
+
 // Pandoc/Typst compatibility shims (verified pandoc 3.1.3 / typst 0.14.2 on 2026-04-25):
 //
 //	pandoc emit                      → rewritten to                   reason
@@ -337,7 +344,8 @@ var (
 	// + caption (so the alt text remains visible to the reader).
 	// Newer writers use image(...) directly inside a figure or a box.
 	// Preserve the outer call and match quoted arguments including escapes.
-	pandocRemoteImageRe = regexp.MustCompile(`(?:#|(#(?:figure|box)\())image\("https?://(?:[^"\\\n]|\\.)+"(?:, alt: "(?:[^"\\\n]|\\.)*")?\)`)
+	pandocRemoteImageRe = regexp.MustCompile(pandocImageOpen + `https?://` + pandocImageArgs)
+	pandocImageStartRe  = regexp.MustCompile("^" + pandocImageOpen + pandocImageArgs)
 )
 
 // sanitizeTypstFromPandoc rewrites pandoc-emitted Typst markup that uses
@@ -361,6 +369,14 @@ func sanitizeTypstFromPandoc(in string) string {
 		if width == 0 && in[i] == '\\' {
 			i += 2 // An escaped backtick in prose does not open a span.
 			continue
+		}
+		// A backtick in an alt string is data, even for a local image.
+		// Leave the call in the markup for the remote-image rule below.
+		if width == 0 && in[i] == '#' {
+			if loc := pandocImageStartRe.FindStringIndex(in[i:]); loc != nil {
+				i += loc[1]
+				continue
+			}
 		}
 		if in[i] != '`' {
 			i++
