@@ -30,9 +30,8 @@ func TestTimeoutSurvivesOptionOrder(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			// Mutation: drop the applyTimeout call in New (voice/stt/client.go)
-			// and this goes RED: the "client before timeout" client keeps
-			// timeout 0 and the "timeout before client" one keeps 60s.
+			// Without applyTimeout in New, both option orders retain the
+			// supplied client's zero timeout.
 			hc := &http.Client{}
 			c := New("http://stt.invalid", tc.opts(hc)...)
 			if c.http.Timeout != want {
