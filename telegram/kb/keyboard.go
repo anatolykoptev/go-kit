@@ -18,6 +18,8 @@ import (
 	"strings"
 
 	tgbotapi "github.com/OvyFlash/telegram-bot-api"
+
+	"github.com/anatolykoptev/go-kit/httputil"
 )
 
 const (
@@ -94,7 +96,7 @@ func randomPrefix() string {
 }
 
 func defaultOnError(err error) {
-	slog.Error("[kb] error", "err", err)
+	slog.Error("[kb] error", "err", httputil.RedactErr(err))
 }
 
 // Prefix returns this keyboard's namespace prefix.

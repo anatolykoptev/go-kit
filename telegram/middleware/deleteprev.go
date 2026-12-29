@@ -5,6 +5,8 @@ import (
 	"log/slog"
 
 	tgbotapi "github.com/OvyFlash/telegram-bot-api"
+
+	"github.com/anatolykoptev/go-kit/httputil"
 )
 
 // DeletePrev deletes the inline-keyboard source message BEFORE calling next().
@@ -25,7 +27,7 @@ func DeletePrev(del func(chatID int64, messageID int) error) Middleware {
 				slog.WarnContext(ctx, "deleteprev: delete failed",
 					"chat_id", chatID,
 					"message_id", msgID,
-					"err", err,
+					"err", httputil.RedactErr(err),
 				)
 			}
 			return next(ctx, upd)

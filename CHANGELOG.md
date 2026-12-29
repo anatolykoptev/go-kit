@@ -1,5 +1,152 @@
 # Changelog
 
+## [0.97.28](https://github.com/anatolykoptev/go-kit/compare/v0.97.27...v0.97.28) (2026-12-09)
+
+
+### Added
+
+* **agentfiles:** one loader for an agent's AGENTS.md-led working files ([#339](https://github.com/anatolykoptev/go-kit/issues/339)) ([009cba2](https://github.com/anatolykoptev/go-kit/commit/009cba29bef939f2b8c62dd0ce88052f487de304))
+
+
+### Fixed
+
+* **cache:** warn once when metrics collectors fail to unregister; pass the weak pointer in ([#337](https://github.com/anatolykoptev/go-kit/issues/337)) ([e2db799](https://github.com/anatolykoptev/go-kit/commit/e2db79903fe725e1e2f68189c3957da4598c1ca9))
+* **render/typst:** ask for weight "bold", not "semibold", which IBM Plex Sans does not ship ([#335](https://github.com/anatolykoptev/go-kit/issues/335)) ([e82f630](https://github.com/anatolykoptev/go-kit/commit/e82f6301a1a1b255e90642eea49e7ca809315d0e))
+
+## [0.97.27](https://github.com/anatolykoptev/go-kit/compare/v0.97.26...v0.97.27) (2026-12-07)
+
+
+### Fixed
+
+* **cache:** count and warn on L2 delete failures in InvalidateByTag ([#223](https://github.com/anatolykoptev/go-kit/issues/223)) ([#329](https://github.com/anatolykoptev/go-kit/issues/329)) ([dc59c9a](https://github.com/anatolykoptev/go-kit/commit/dc59c9ae726739f45e33fce8054358a23f55b113))
+* **cache:** metrics-enabled caches unregister on Close and no longer defeat the finalizer ([#230](https://github.com/anatolykoptev/go-kit/issues/230)) ([#332](https://github.com/anatolykoptev/go-kit/issues/332)) ([5cfeacd](https://github.com/anatolykoptev/go-kit/commit/5cfeacd1e02f6ce8fae3fc6f02e32d05f5f8a760))
+* **httputil:** reject IPv4-mapped trusted-proxy prefixes shorter than /96 ([#333](https://github.com/anatolykoptev/go-kit/issues/333)) ([8e25368](https://github.com/anatolykoptev/go-kit/commit/8e25368ffb326916a36115d8167fbd73a736fa7a))
+* **llm:** return ErrNoValidAPIKey from Stream when no key is configured ([#331](https://github.com/anatolykoptev/go-kit/issues/331)) ([91726db](https://github.com/anatolykoptev/go-kit/commit/91726dba4ee287d2eb66e806d11e30dfd61d5339))
+* **pgutil:** Lazy.Close returns at once when Start was never called ([#311](https://github.com/anatolykoptev/go-kit/issues/311)) ([#327](https://github.com/anatolykoptev/go-kit/issues/327)) ([05ed140](https://github.com/anatolykoptev/go-kit/commit/05ed14024b0c47c75b716585802c40dea3296a8f))
+* **voice:** full caller budget for the primary when no fallback is available ([#330](https://github.com/anatolykoptev/go-kit/issues/330)) ([a11ca2e](https://github.com/anatolykoptev/go-kit/commit/a11ca2e886528ab98bbbad6d5cc9f72d72c88bcd))
+
+## [0.97.26](https://github.com/anatolykoptev/go-kit/compare/v0.97.25...v0.97.26) (2026-12-04)
+
+
+### Fixed
+
+* **log:** log only scheme and host for endpoint URLs ([#321](https://github.com/anatolykoptev/go-kit/issues/321)) ([7c5b737](https://github.com/anatolykoptev/go-kit/commit/7c5b737ebaa8cb53bdc8a286a2e68bae6499fb14))
+
+## [0.97.25](https://github.com/anatolykoptev/go-kit/compare/v0.97.24...v0.97.25) (2026-11-25)
+
+
+### Added
+
+* **telegram/files:** download Telegram files by file_id without exposing the bot token ([#316](https://github.com/anatolykoptev/go-kit/issues/316)) ([56ef638](https://github.com/anatolykoptev/go-kit/commit/56ef638ce35ff81177cc49fc8d37f28b616b727e))
+* **voice/stt:** WithPrompt option and Client.With for per-call settings ([#318](https://github.com/anatolykoptev/go-kit/issues/318)) ([8c0205b](https://github.com/anatolykoptev/go-kit/commit/8c0205ba06641ed630368dfbda8c521dff670ca9))
+
+
+### Dependencies
+
+* **telegram:** bump OvyFlash telegram-bot-api to Bot API 10.4 ([#317](https://github.com/anatolykoptev/go-kit/issues/317)) ([bd9d3ac](https://github.com/anatolykoptev/go-kit/commit/bd9d3ac69b15dfa7ecbdfdddc6fee87cc08aa565))
+
+## [0.97.24](https://github.com/anatolykoptev/go-kit/compare/v0.97.23...v0.97.24) (2026-11-17)
+
+
+### Fixed
+
+* **llm:** fail over and cool on dead models (404/410/502 unknown provider) ([#312](https://github.com/anatolykoptev/go-kit/issues/312)) ([0b75c69](https://github.com/anatolykoptev/go-kit/commit/0b75c690cf38c93b4c6aafaf984702ab5e8502eb))
+
+## [0.97.23](https://github.com/anatolykoptev/go-kit/compare/v0.97.22...v0.97.23) (2026-11-15)
+
+
+### Added
+
+* **pacing:** add Spread, a heavy-tailed human-like gap distribution ([#310](https://github.com/anatolykoptev/go-kit/issues/310)) ([b9d016d](https://github.com/anatolykoptev/go-kit/commit/b9d016dae760844f43b6b3db7a509f78b9e88320))
+* **pgutil/dbtest:** refuse DB tests on a server that holds real data ([#308](https://github.com/anatolykoptev/go-kit/issues/308)) ([6cdc2cd](https://github.com/anatolykoptev/go-kit/commit/6cdc2cd1de4647b597e71378a61f566ef408d0c9))
+
+## [0.97.22](https://github.com/anatolykoptev/go-kit/compare/v0.97.21...v0.97.22) (2026-11-11)
+
+
+### Fixed
+
+* **telegram:** entity-safe split, strict HTML detection, safe Markdown links ([#302](https://github.com/anatolykoptev/go-kit/issues/302)) ([b191f1a](https://github.com/anatolykoptev/go-kit/commit/b191f1a41e0a058bf690739c73a8ed29408e1af6))
+
+## [0.97.21](https://github.com/anatolykoptev/go-kit/compare/v0.97.20...v0.97.21) (2026-11-11)
+
+
+### Added
+
+* **skills:** add the skills package (moved from skillkit) ([#300](https://github.com/anatolykoptev/go-kit/issues/300)) ([665f66c](https://github.com/anatolykoptev/go-kit/commit/665f66c910c20a7e4b53581b5a16fd868cf4add0))
+
+
+### Documentation
+
+* bring repository documents up to the repo-standards set ([#297](https://github.com/anatolykoptev/go-kit/issues/297)) ([18c5c93](https://github.com/anatolykoptev/go-kit/commit/18c5c93c98cb97811fb93169363e14415794d36d))
+
+## [0.97.20](https://github.com/anatolykoptev/go-kit/compare/v0.97.19...v0.97.20) (2026-11-03)
+
+
+### Fixed
+
+* **deps:** move to Go 1.27.3 and update dependencies ([#293](https://github.com/anatolykoptev/go-kit/issues/293)) ([7723b80](https://github.com/anatolykoptev/go-kit/commit/7723b80f8fe60f56bb8d006869fa10ff8d0bf313))
+* **httputil:** close the gaps in the SSRF guard ([#292](https://github.com/anatolykoptev/go-kit/issues/292)) ([b7b184f](https://github.com/anatolykoptev/go-kit/commit/b7b184fad0af91efd2c97f3b5df0d8e8315292dd))
+* **tracing:** send traces to /v1/traces when the endpoint has no path ([#290](https://github.com/anatolykoptev/go-kit/issues/290)) ([99bb7ac](https://github.com/anatolykoptev/go-kit/commit/99bb7ac45d93646e3e1e542ab694cd94eb5f945e))
+
+## [0.97.19](https://github.com/anatolykoptev/go-kit/compare/v0.97.18...v0.97.19) (2026-10-12)
+
+
+### Added
+
+* **httputil:** TrustedProxyClientIP — peer-gated, rightmost-untrusted XFF ([#285](https://github.com/anatolykoptev/go-kit/issues/285)) ([b2e63e5](https://github.com/anatolykoptev/go-kit/commit/b2e63e58283f9811994fa7907a0d90007d784efa))
+
+## [0.97.18](https://github.com/anatolykoptev/go-kit/compare/v0.97.17...v0.97.18) (2026-10-10)
+
+
+### Added
+
+* **svcauth:** destination-scoped X-Internal-Secret transport ([#282](https://github.com/anatolykoptev/go-kit/issues/282)) ([001cdff](https://github.com/anatolykoptev/go-kit/commit/001cdff70dcb7a051c704e89f387487efdf458b9))
+
+
+### Fixed
+
+* **metrics:** sanitize Label delimiters; never panic on a rejected label set ([#284](https://github.com/anatolykoptev/go-kit/issues/284)) ([01c9bad](https://github.com/anatolykoptev/go-kit/commit/01c9bad3ec4d964b6f9cd5a32fda07db308e68aa))
+
+## [0.97.17](https://github.com/anatolykoptev/go-kit/compare/v0.97.16...v0.97.17) (2026-10-03)
+
+
+### Added
+
+* **telegram:** scrub bot tokens out of errors and SDK logs (tgsafe, NewSafeBotAPI) ([#279](https://github.com/anatolykoptev/go-kit/issues/279)) ([150112f](https://github.com/anatolykoptev/go-kit/commit/150112fbf80511363a8ae1edab333b16f280c6bf))
+
+## [0.97.16](https://github.com/anatolykoptev/go-kit/compare/v0.97.15...v0.97.16) (2026-10-03)
+
+
+### Added
+
+* **voice/stt:** add OpenAI-compatible speech-to-text client ([#276](https://github.com/anatolykoptev/go-kit/issues/276)) ([6d4155d](https://github.com/anatolykoptev/go-kit/commit/6d4155d98a80d16037c1c74dcf14dbbf5e07972f))
+
+## [0.97.15](https://github.com/anatolykoptev/go-kit/compare/v0.97.14...v0.97.15) (2026-10-03)
+
+
+### Added
+
+* **voice:** add TTS package (edge-tts, Gemini, fallback) ([#274](https://github.com/anatolykoptev/go-kit/issues/274)) ([82690a3](https://github.com/anatolykoptev/go-kit/commit/82690a37c0d05a84ae61983f3b5abd076cdab572))
+
+
+### Fixed
+
+* **redirectmatch:** a capture can no longer choose where a redirect goes ([#272](https://github.com/anatolykoptev/go-kit/issues/272)) ([62e8b76](https://github.com/anatolykoptev/go-kit/commit/62e8b76b0c2498651cb0ae824a18c0cc683a7898))
+
+## [0.97.14](https://github.com/anatolykoptev/go-kit/compare/v0.97.13...v0.97.14) (2026-09-23)
+
+
+### Fixed
+
+* **jeff:** score is the mean level, not an index — add Answer.Level ([#268](https://github.com/anatolykoptev/go-kit/issues/268)) ([d6ffdc2](https://github.com/anatolykoptev/go-kit/commit/d6ffdc2153304b99647a6a7528703a49e49e2979))
+
+## [0.97.13](https://github.com/anatolykoptev/go-kit/compare/v0.97.12...v0.97.13) (2026-09-23)
+
+
+### Added
+
+* **jeff:** System One decision-service client ([#266](https://github.com/anatolykoptev/go-kit/issues/266)) ([55b447b](https://github.com/anatolykoptev/go-kit/commit/55b447bd857d72ea86cfcab5f9676b0847caec76))
+
 ## [0.97.12](https://github.com/anatolykoptev/go-kit/compare/v0.97.11...v0.97.12) (2026-08-05)
 
 

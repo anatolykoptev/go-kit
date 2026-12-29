@@ -150,19 +150,19 @@ var typstThemeReport = `
 
 #show heading.where(level: 1): it => {
   v(8mm, weak: true)
-  text(size: 21pt, weight: "semibold", fill: rgb("#0f172a"), tracking: -0.5pt, it.body)
+  text(size: 21pt, weight: "bold", fill: rgb("#0f172a"), tracking: -0.5pt, it.body)
   v(2mm, weak: true)
   line(length: 100%, stroke: rgb("#e2e8f0") + 1pt)
   v(4mm, weak: true)
 }
 #show heading.where(level: 2): it => {
   v(5mm, weak: true)
-  text(size: 14pt, weight: "semibold", fill: rgb("#1e293b"), it.body)
+  text(size: 14pt, weight: "bold", fill: rgb("#1e293b"), it.body)
   v(2mm, weak: true)
 }
 #show heading.where(level: 3): it => {
   v(3mm, weak: true)
-  text(size: 11.5pt, weight: "semibold", fill: rgb("#334155"), it.body)
+  text(size: 11.5pt, weight: "bold", fill: rgb("#334155"), it.body)
   v(1mm, weak: true)
 }
 #show raw.where(block: true): it => block(
@@ -179,7 +179,7 @@ var typstThemeReport = `
   if y == 0 { (bottom: rgb("#94a3b8") + 1pt) }
   else { (bottom: rgb("#e2e8f0") + 0.6pt) }
 })
-#show table.cell.where(y: 0): set text(weight: "semibold", size: 9pt)
+#show table.cell.where(y: 0): set text(weight: "bold", size: 9pt)
 #set table(inset: (x: 8pt, y: 6pt))
 
 // ── cover (title page) injected by Go before body ────────
@@ -193,12 +193,12 @@ var typstThemeMinimal = `
 
 #show heading.where(level: 1): it => {
   v(10mm, weak: true)
-  text(size: 22pt, weight: "semibold", tracking: -0.5pt, it.body)
+  text(size: 22pt, weight: "bold", tracking: -0.5pt, it.body)
   v(6mm, weak: true)
 }
 #show heading.where(level: 2): it => {
   v(5mm, weak: true)
-  text(size: 14pt, weight: "semibold", it.body)
+  text(size: 14pt, weight: "bold", it.body)
   v(2mm, weak: true)
 }
 #show raw.where(block: true): it => block(
@@ -221,7 +221,7 @@ var typstThemeCorporate = `
     if counter(page).get().first() > 1 {
       set text(size: 8pt, fill: navy)
       grid(columns: (1fr, auto),
-        text(weight: "semibold")[{{.Title}}],
+        text(weight: "bold")[{{.Title}}],
         counter(page).display("1"),
       )
       line(length: 100%, stroke: border + 1pt)
@@ -234,13 +234,13 @@ var typstThemeCorporate = `
 #show heading.where(level: 1): it => {
   v(8mm, weak: true)
   block(fill: navy, inset: (x: 12pt, y: 8pt), radius: 4pt, width: 100%,
-    text(size: 18pt, weight: "semibold", fill: white, tracking: -0.3pt, it.body))
+    text(size: 18pt, weight: "bold", fill: white, tracking: -0.3pt, it.body))
   v(4mm, weak: true)
 }
 #show heading.where(level: 2): it => {
   v(5mm, weak: true)
   stack(
-    text(size: 13pt, weight: "semibold", fill: navy, it.body),
+    text(size: 13pt, weight: "bold", fill: navy, it.body),
     v(2pt),
     line(length: 100%, stroke: border + 1.2pt),
   )
@@ -267,7 +267,7 @@ var typstThemeCard = `
   v(8pt)
 }
 #show heading.where(level: 2): it => {
-  set text(size: 32pt, weight: "semibold", fill: rgb("#1E293B"))
+  set text(size: 32pt, weight: "bold", fill: rgb("#1E293B"))
   block(width: 100%, it.body)
 }
 `
@@ -288,7 +288,7 @@ var typstThemeDark = `
   v(8pt)
 }
 #show heading.where(level: 2): it => {
-  set text(size: 32pt, weight: "semibold", fill: rgb("#C9D1D9"))
+  set text(size: 32pt, weight: "bold", fill: rgb("#C9D1D9"))
   block(width: 100%, it.body)
 }
 `
@@ -325,14 +325,14 @@ var typstThemeResume = `
 #show heading.where(level: 2): it => {
   v(3.8mm, weak: true)
   block(below: 1.5mm, breakable: false)[
-    #text(size: 11.5pt, weight: "semibold", fill: rgb("#334155"), tracking: 0.4pt, upper(it.body))
+    #text(size: 11.5pt, weight: "bold", fill: rgb("#334155"), tracking: 0.4pt, upper(it.body))
     #v(1mm, weak: true)
     #line(length: 100%, stroke: rgb("#e2e8f0") + 0.6pt)
   ]
 }
 #show heading.where(level: 3): it => {
   v(3mm, weak: true)
-  text(size: 10.5pt, weight: "semibold", fill: rgb("#334155"), it.body)
+  text(size: 10.5pt, weight: "bold", fill: rgb("#334155"), it.body)
   v(1.2mm, weak: true)
 }
 #show raw.where(block: true): it => block(
@@ -349,7 +349,7 @@ var typstThemeResume = `
   if y == 0 { (bottom: rgb("#94a3b8") + 1pt) }
   else { (bottom: rgb("#e2e8f0") + 0.6pt) }
 })
-#show table.cell.where(y: 0): set text(weight: "semibold", size: 9pt)
+#show table.cell.where(y: 0): set text(weight: "bold", size: 9pt)
 #set table(inset: (x: 8pt, y: 6pt))
 
 // ── cover (title page) injected by Go before body ────────

@@ -236,3 +236,45 @@ func TestLazy_ContextCancelled(t *testing.T) {
 		t.Fatal("Close hung after context cancel")
 	}
 }
+
+func TestLazy_CloseWithoutStartReturns(t *testing.T) {
+	l, _ := newTestLazy(
+		func(_ context.Context) (*fakeConn, error) {
+			t.Error("connectFn must not be called without Start")
+			return nil, errors.New("unexpected connect")
+		},
+		func(_ *fakeConn) {},
+		func(_ context.Context, _ *fakeConn) error { return nil },
+	)
+
+	done := make(chan struct{})
+	go func() {
+		l.Close()
+		close(done)
+	}()
+
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Close without Start blocked")
+	}
+
+	if l.Ready() {
+		t.Error("expected not ready after Close without Start")
+	}
+	if l.Get() != nil {
+		t.Error("expected nil value after Close without Start")
+	}
+
+	// Second Close must also return immediately.
+	done2 := make(chan struct{})
+	go func() {
+		l.Close()
+		close(done2)
+	}()
+	select {
+	case <-done2:
+	case <-time.After(2 * time.Second):
+		t.Fatal("second Close without Start blocked")
+	}
+}

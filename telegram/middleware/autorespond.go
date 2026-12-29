@@ -5,6 +5,8 @@ import (
 	"log/slog"
 
 	tgbotapi "github.com/OvyFlash/telegram-bot-api"
+
+	"github.com/anatolykoptev/go-kit/httputil"
 )
 
 // AutoRespond calls answer(callbackID) BEFORE next(), regardless of next()'s outcome,
@@ -24,7 +26,7 @@ func AutoRespond(answer func(callbackID string) error) Middleware {
 			}
 			// Answer before next() so the spinner clears even if next() panics or errors.
 			if err := answer(upd.CallbackQuery.ID); err != nil {
-				slog.WarnContext(ctx, "AutoRespond: answer callback failed", "callback_id", upd.CallbackQuery.ID, "err", err)
+				slog.WarnContext(ctx, "AutoRespond: answer callback failed", "callback_id", upd.CallbackQuery.ID, "err", httputil.RedactErr(err))
 			}
 			return next(ctx, upd)
 		}
