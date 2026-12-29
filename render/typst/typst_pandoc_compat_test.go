@@ -171,6 +171,21 @@ func TestSanitizeTypstFromPandoc(t *testing.T) {
 			want: `Before #box([image]) after.`,
 		},
 		{
+			name: "inline example stays literal beside a real remote image",
+			in:   "`#box(image(\"https://example.com/a.png\"))` #box(image(\"https://example.com/b.png\"))",
+			want: "`#box(image(\"https://example.com/a.png\"))` #box([image])",
+		},
+		{
+			name: "a longer code fence contains shorter backtick runs",
+			in:   "````typst\n```\n#figure(image(\"https://example.com/a.png\"))\n```\n````\n#horizontalrule",
+			want: "````typst\n```\n#figure(image(\"https://example.com/a.png\"))\n```\n````\n#line(length: 100%)",
+		},
+		{
+			name: "escaped backtick in prose does not mask a real image",
+			in:   "\\` #image(\"https://example.com/a.png\")",
+			want: "\\` [image]",
+		},
+		{
 			name: "a local figure is unchanged",
 			in:   `#figure(image("local.png", alt: "Diagram"))`,
 			want: `#figure(image("local.png", alt: "Diagram"))`,

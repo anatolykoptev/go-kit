@@ -226,7 +226,9 @@ func TestTitleEscape_CorporateThemeIsInert(t *testing.T) {
 	if strings.Contains(*src, "[#import") || strings.Contains(*src, "[ #import") {
 		t.Errorf("payload reached the corporate preamble as executable typst:\n%s", *src)
 	}
-	if !strings.Contains(*src, `#"`+titleInjectionPayload[:7]) {
+	// The generated H1 contains the same title. Require the header itself.
+	wantHeader := `text(weight: "bold")[#"` + strings.ReplaceAll(titleInjectionPayload, `"`, `\"`) + `"]`
+	if !strings.Contains(*src, wantHeader) {
 		t.Errorf("title not rendered as a string literal in the corporate preamble:\n%s", *src)
 	}
 }
