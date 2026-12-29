@@ -90,8 +90,8 @@ func TestRawTypstPassthrough_DefaultIsSecure(t *testing.T) {
 
 // TestRawTypstPassthrough_OptInWorks verifies that with the option enabled,
 // a {=typst} raw block in markdown DOES pass through to the typst source
-// verbatim as executable typst. This is what go-job's ligaPreamble and
-// assembleResumeHeader rely on.
+// verbatim as executable Typst. Only a fully trusted document may use this
+// option. Keep a trusted layout in the theme when the body comes from a user.
 //
 // Mutation that would RED this test (still compiles):
 //
