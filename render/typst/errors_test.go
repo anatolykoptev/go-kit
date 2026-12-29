@@ -3,7 +3,6 @@ package typst
 import (
 	"context"
 	"errors"
-	"os/exec"
 	"strings"
 	"testing"
 )
@@ -244,15 +243,11 @@ func TestCompileTypst_StructuredError(t *testing.T) {
 // TestCompileTypst_ErrBinaryNotFound verifies that a missing typst binary
 // produces an error wrapping ErrBinaryNotFound (errors.Is, not substring).
 func TestCompileTypst_ErrBinaryNotFound(t *testing.T) {
-	// Force resolveEnvOrPath to find nothing by clearing env vars and
-	// temporarily neutering PATH. We can't unset PATH for the whole test
-	// binary, so we call the lower-level resolver directly.
+	// Exercise the missing-binary path even on hosts with a real compiler.
+	// This test is serial and t.Setenv restores the environment afterwards.
 	t.Setenv(resolveBinaryEnvTypst, "")
 	t.Setenv(legacyEnvTypst, "")
-	// PATH still has typst on the build server; skip if typst is present.
-	if _, err := exec.LookPath("typst"); err == nil {
-		t.Skip("typst is on PATH — cannot test missing-binary path on this host")
-	}
+	t.Setenv("PATH", t.TempDir())
 	_, err := compileTypst(context.Background(), "= x", typstOutput{Format: typstFormatPDF})
 	if err == nil {
 		t.Fatal("expected error for missing typst binary")

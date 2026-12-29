@@ -161,6 +161,61 @@ func TestSanitizeTypstFromPandoc(t *testing.T) {
 			want: "#figure([[image]],\n  caption: [diagram alt])",
 		},
 		{
+			name: "figure with an alt argument keeps its caption",
+			in:   `#figure(image("https://example.com/img.png", alt: "A \"quoted\" caption"), caption: [Diagram])`,
+			want: `#figure([image], caption: [Diagram])`,
+		},
+		{
+			name: "inline remote image keeps its box",
+			in:   `Before #box(image("https://example.com/img.png", alt: "Diagram")) after.`,
+			want: `Before #box([image]) after.`,
+		},
+		{
+			name: "backtick in an image description does not open a code span",
+			in:   "Before #box(image(\"https://example.com/a.png\", alt: \"Use ` here\")) after.",
+			want: "Before #box([image]) after.",
+		},
+		{
+			name: "backtick in local image alt does not hide the next image",
+			in:   "#figure(image(\"pic.png\", alt: \"a \\\"quote\\\" and `\"))\n#image(\"https://example.com/b.png\")",
+			want: "#figure(image(\"pic.png\", alt: \"a \\\"quote\\\" and `\"))\n[image]",
+		},
+		{
+			name: "image description next to a literal code example",
+			in:   "`#image(\"https://example.com/a.png\")` #image(\"https://example.com/b.png\", alt: \"Use ` here\")\n#horizontalrule",
+			want: "`#image(\"https://example.com/a.png\")` [image]\n#line(length: 100%)",
+		},
+		{
+			name: "inline example stays literal beside a real remote image",
+			in:   "`#box(image(\"https://example.com/a.png\"))` #box(image(\"https://example.com/b.png\"))",
+			want: "`#box(image(\"https://example.com/a.png\"))` #box([image])",
+		},
+		{
+			name: "a longer code fence contains shorter backtick runs",
+			in:   "````typst\n```\n#figure(image(\"https://example.com/a.png\"))\n```\n````\n#horizontalrule",
+			want: "````typst\n```\n#figure(image(\"https://example.com/a.png\"))\n```\n````\n#line(length: 100%)",
+		},
+		{
+			name: "escaped backtick in prose does not mask a real image",
+			in:   "\\` #image(\"https://example.com/a.png\")",
+			want: "\\` [image]",
+		},
+		{
+			name: "literal directives do not change or split the surrounding line",
+			in:   "`#blockquote[example]`#horizontalrule\n`#cite(\"ref\")`",
+			want: "`#blockquote[example]`#horizontalrule\n`#cite(\"ref\")`",
+		},
+		{
+			name: "an unfinished example stays untouched for compiler diagnostics",
+			in:   "#horizontalrule\n```typst\n#horizontalrule",
+			want: "#line(length: 100%)\n```typst\n#horizontalrule",
+		},
+		{
+			name: "a local figure is unchanged",
+			in:   `#figure(image("local.png", alt: "Diagram"))`,
+			want: `#figure(image("local.png", alt: "Diagram"))`,
+		},
+		{
 			name: "local image path is unchanged",
 			in:   `#image("/tmp/local.png")`,
 			want: `#image("/tmp/local.png")`,
@@ -240,7 +295,7 @@ func TestTypstRenderImage_RemoteImage(t *testing.T) {
 	const md = "# Title\n\n" +
 		"Paragraph before.\n\n" +
 		"![Diagram of architecture](https://example.com/diagram.png)\n\n" +
-		"Paragraph after.\n"
+		"Paragraph after. Inline ![Use ` here](https://example.com/inline.png) example.\n"
 	r := NewTypstRenderer()
 	out, err := r.RenderImage(context.Background(), md, "markdown", render.Options{
 		Width: 800, Height: 600, PPI: 96, Theme: "report",

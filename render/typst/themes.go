@@ -7,9 +7,10 @@ import "sync"
 // which carries only {Name, CSS} — the two extra fields here are decisions the
 // Typst pipeline makes per document that CSS expresses inline.
 //
-// Preamble is parsed as a text/template with {{.Title}} available; write a
-// literal brace pair as {{"{{"}}. There is no {{.Body}} placeholder — the
-// converted body is concatenated after the preamble, not substituted into it.
+// Preamble is a trusted text/template. Use {{.Title}} in a markup context
+// such as [{{.Title}}], without additional quotes. It expands to an escaped
+// string expression or stays empty when the title is absent. For a literal
+// brace pair write {{"{{"}}. The converted body follows the preamble.
 //
 // The built-in themes use IBM Plex Sans, which must be present wherever typst
 // runs: a missing family is substituted silently, so the document renders in
