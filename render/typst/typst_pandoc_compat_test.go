@@ -171,6 +171,21 @@ func TestSanitizeTypstFromPandoc(t *testing.T) {
 			want: `Before #box([image]) after.`,
 		},
 		{
+			name: "backtick in an image description does not open a code span",
+			in:   "Before #box(image(\"https://example.com/a.png\", alt: \"Use ` here\")) after.",
+			want: "Before #box([image]) after.",
+		},
+		{
+			name: "backtick in local image alt does not hide the next image",
+			in:   "#figure(image(\"pic.png\", alt: \"a \\\"quote\\\" and `\"))\n#image(\"https://example.com/b.png\")",
+			want: "#figure(image(\"pic.png\", alt: \"a \\\"quote\\\" and `\"))\n[image]",
+		},
+		{
+			name: "image description next to a literal code example",
+			in:   "`#image(\"https://example.com/a.png\")` #image(\"https://example.com/b.png\", alt: \"Use ` here\")\n#horizontalrule",
+			want: "`#image(\"https://example.com/a.png\")` [image]\n#line(length: 100%)",
+		},
+		{
 			name: "inline example stays literal beside a real remote image",
 			in:   "`#box(image(\"https://example.com/a.png\"))` #box(image(\"https://example.com/b.png\"))",
 			want: "`#box(image(\"https://example.com/a.png\"))` #box([image])",
@@ -280,7 +295,7 @@ func TestTypstRenderImage_RemoteImage(t *testing.T) {
 	const md = "# Title\n\n" +
 		"Paragraph before.\n\n" +
 		"![Diagram of architecture](https://example.com/diagram.png)\n\n" +
-		"Paragraph after.\n"
+		"Paragraph after. Inline ![Use ` here](https://example.com/inline.png) example.\n"
 	r := NewTypstRenderer()
 	out, err := r.RenderImage(context.Background(), md, "markdown", render.Options{
 		Width: 800, Height: 600, PPI: 96, Theme: "report",
