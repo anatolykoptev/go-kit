@@ -131,6 +131,22 @@ func TestTitleEscape_OrdinaryTitleRenders(t *testing.T) {
 	}
 }
 
+func TestTitleEscape_EmptyTitleKeepsConditionalHeaderHidden(t *testing.T) {
+	skipIfNoPandoc(t)
+	const header = "optional-title-header"
+	th := Theme{Preamble: "{{if .Title}}" + header + " [{{.Title}}]{{end}}"}
+	for _, title := range []string{"", "Quarterly Review"} {
+		src, err := NewTypstRenderer().buildTypstSource(context.Background(), "Body.", "markdown",
+			render.Options{Title: title}, th, "", false)
+		if err != nil {
+			t.Fatalf("title %q: %v", title, err)
+		}
+		if got, want := strings.Contains(src, header), title != ""; got != want {
+			t.Errorf("title %q: conditional header present = %t, want %t", title, got, want)
+		}
+	}
+}
+
 // TestTitleEscape_BackslashCannotBreakOutOfTheLiteral is the regression this
 // suite was missing, and the gap was not academic: the injection payload above
 // contains no backslash, so deleting the \ -> \\ replacement from
@@ -178,7 +194,8 @@ func TestTitleEscape_BackslashCannotBreakOutOfTheLiteral(t *testing.T) {
 
 	// The real toolchain is the second oracle: a malformed literal that still
 	// satisfies the substring above would fail here.
-	for _, title := range []string{`foo\`, `a\b`, `a\"b`, titleInjectionPayload + `\`} {
+	// Keep package references in the capture-only cases, even during a revert check.
+	for _, title := range []string{`foo\`, `a\b`, `a\"b`, `#text("quoted")\`} {
 		if _, err := NewTypstRenderer().Render(context.Background(),
 			"Body with a \" quote.\n", "markdown",
 			render.Options{Theme: "report", Title: title}); err != nil {
