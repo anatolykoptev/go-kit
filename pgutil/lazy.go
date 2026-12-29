@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/anatolykoptev/go-kit/httputil"
 	"github.com/anatolykoptev/go-kit/retry"
 )
 
@@ -149,7 +150,8 @@ func (l *Lazy[T]) connect(ctx context.Context) (T, error) {
 			OnRetry: func(attempt int, err error) {
 				l.opts.Logger.Warn(l.opts.Name+" not ready, retrying",
 					slog.Int("attempt", attempt),
-					slog.Any("error", err))
+					httputil.OriginAttr(err),
+					httputil.ErrAttr(err))
 			},
 		}, func() (T, error) {
 			return l.connectFn(ctx)
@@ -161,7 +163,8 @@ func (l *Lazy[T]) connect(ctx context.Context) (T, error) {
 			return val, err
 		}
 		l.opts.Logger.Warn(l.opts.Name+" connect cycle exhausted, restarting",
-			slog.Any("error", err))
+			httputil.OriginAttr(err),
+			httputil.ErrAttr(err))
 	}
 }
 

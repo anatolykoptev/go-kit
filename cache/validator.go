@@ -5,6 +5,8 @@ import (
 	"errors"
 	"log/slog"
 	"time"
+
+	"github.com/anatolykoptev/go-kit/httputil"
 )
 
 // Validator inspects a cached value and reports whether it is still fresh
@@ -106,7 +108,7 @@ func (c *Cache) getL2OrMiss(ctx context.Context, key string) ([]byte, bool) {
 			c.l2misses.Add(1)
 		} else {
 			c.l2errors.Add(1)
-			slog.Debug("cache: L2 get failed", slog.Any("error", err))
+			slog.Debug("cache: L2 get failed", httputil.ErrAttr(err))
 		}
 	}
 

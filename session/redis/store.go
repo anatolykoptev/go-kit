@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/anatolykoptev/go-kit/httputil"
 	session "github.com/anatolykoptev/go-kit/session"
 	"github.com/redis/go-redis/v9"
 )
@@ -102,7 +103,7 @@ func (s *Store) modify(key string, fn func(*session.Session)) {
 		s.persistErrors.Add(1)
 		slog.Warn("session/redis: load failed — session mutation NOT applied",
 			slog.String("key", key),
-			slog.Any("error", err),
+			httputil.ErrAttr(err),
 		)
 		return
 	}
@@ -111,7 +112,7 @@ func (s *Store) modify(key string, fn func(*session.Session)) {
 		s.persistErrors.Add(1)
 		slog.Warn("session/redis: persist failed — session data NOT saved to Redis",
 			slog.String("key", key),
-			slog.Any("error", err),
+			httputil.ErrAttr(err),
 		)
 	}
 }

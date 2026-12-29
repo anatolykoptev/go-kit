@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/anatolykoptev/go-kit/httputil"
 	"github.com/anatolykoptev/go-kit/render"
 )
 
@@ -68,7 +69,7 @@ func renderCoverPage(cp *render.CoverPage) string {
 		if validLogoURL(cp.Logo) {
 			fmt.Fprintf(&b, `<img class="cover-logo" src="%s" alt="logo">`, html.EscapeString(cp.Logo))
 		} else {
-			slog.Warn("cover logo URL scheme not allowed; skipping", "logo", cp.Logo)
+			slog.Warn("cover logo URL scheme not allowed; skipping", slog.String("logo", httputil.ForLog(cp.Logo)))
 		}
 	}
 	if cp.Title != "" {

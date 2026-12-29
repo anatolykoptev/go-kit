@@ -1,7 +1,6 @@
 package httputil
 
 import (
-	"errors"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -31,20 +30,17 @@ func ForLog(raw string) string {
 var urlToken = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://[^\s"\\]+`)
 
 // redactURLErrors rewrites, in msg, the quoted request URL of every *url.Error
-// in err's chain. net/http prints it as %q, and it is a structured field, so
-// it is replaced exactly even when it holds an apostrophe or no scheme (a
-// relative URL), which the text scrub below cannot delimit.
+// in err's unwrap tree (including errors.Join siblings). net/http prints it as
+// %q, and it is a structured field, so it is replaced exactly even when it
+// holds an apostrophe or no scheme (a relative URL), which the text scrub
+// below cannot delimit.
 func redactURLErrors(err error, msg string) string {
-	for e := err; e != nil; {
-		var ue *url.Error
-		if !errors.As(e, &ue) {
-			break
-		}
-		if ue.URL != "" {
+	walkErrors(err, 0, func(cur error) bool {
+		if ue, ok := cur.(*url.Error); ok && ue.URL != "" { //nolint:errorlint // walkErrors visits every node in the unwrap tree
 			msg = strings.ReplaceAll(msg, strconv.Quote(ue.URL), strconv.Quote(ForLog(ue.URL)))
 		}
-		e = ue.Err
-	}
+		return true
+	})
 	return msg
 }
 
@@ -61,19 +57,26 @@ func (e *redactedError) Unwrap() error { return e.err }
 // RedactText returns s with every URL in it reduced by [ForLog]. It is for
 // log values that may repeat a URL, such as an error message or a document
 // reference. Text without a URL comes back unchanged.
+//
+// Deprecated: scrubbing free text cannot delimit every URL shape (relative
+// URLs, escaped backslashes). Emit [ForLog] for URLs and [ErrAttr] /
+// [ErrCategory] for errors instead.
 func RedactText(s string) string {
 	return urlToken.ReplaceAllStringFunc(s, ForLog)
 }
 
-// RedactErr returns err with every URL in its text reduced by [ForLog]. Log
-// sites use it for an error value (slog.Any("err", httputil.RedactErr(err))):
-// net/http's *url.Error, and anything wrapping it, repeats the full request URL
-// in its text, which holds the key when the key rides in the URL.
+// RedactErr returns err with every URL in its text reduced by [ForLog].
 //
 // The result is for logging only. It unwraps to the original, so errors.Is and
 // errors.As keep working, and callers keep returning the original error. A nil
 // err gives nil. An error whose text redaction would not change (no URL, or only
 // scheme://host URLs) is returned as the same value, so RedactErr is idempotent.
+//
+// Deprecated: scrubbing free error text cannot cover malformed redirect
+// Location headers, custom json.Marshaler / slog.LogValuer implementations, or
+// plain-text relative URLs. Log [ErrAttr] (paired with [ForLog] or
+// [OriginAttr]) instead so only an origin and an allowlisted failure category
+// reach logs.
 func RedactErr(err error) error {
 	if err == nil {
 		return nil

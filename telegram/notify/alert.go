@@ -196,7 +196,9 @@ func (s *alertSink) Alert(ctx context.Context, a Alert) error {
 		slog.Warn("notify: alert webhook delivery failed",
 			slog.String("alert", a.Name),
 			slog.String("severity", string(a.Severity)),
-			slog.Any("error", httputil.RedactErr(err)))
+			slog.String("url", httputil.ForLog(s.webhookURL)),
+			httputil.ErrAttr(err),
+		)
 		s.m.Incr(metrics.Label(MetricAlertTotal, "severity", string(a.Severity), "result", "error"))
 		return nil // best-effort: caller must not fail on dozor outage
 	}
@@ -204,7 +206,7 @@ func (s *alertSink) Alert(ctx context.Context, a Alert) error {
 		if err := resp.Body.Close(); err != nil {
 			slog.Warn("notify: alert webhook response body close failed",
 				slog.String("url", httputil.ForLog(s.webhookURL)),
-				slog.Any("error", httputil.RedactErr(err)),
+				httputil.ErrAttr(err),
 			)
 		}
 	}()

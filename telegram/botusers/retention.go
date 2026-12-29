@@ -4,6 +4,8 @@ import (
 	"context"
 	"log/slog"
 	"time"
+
+	"github.com/anatolykoptev/go-kit/httputil"
 )
 
 // RetentionSweeper periodically calls DeleteInactive to remove stale user
@@ -84,7 +86,7 @@ func (s *RetentionSweeper) sweep(ctx context.Context) {
 	}
 	bid, err := resolveBot(s.cfg.BotID, s.cfg)
 	if err != nil {
-		slog.Warn("bot_users sweep misconfigured", "err", err)
+		slog.Warn("bot_users sweep misconfigured", httputil.OriginAttr(err), httputil.ErrAttr(err))
 		if s.cfg.Metrics != nil {
 			s.cfg.Metrics.Incr("bot_users.sweep_error")
 		}
@@ -92,7 +94,7 @@ func (s *RetentionSweeper) sweep(ctx context.Context) {
 	}
 	n, err := s.store.DeleteInactive(ctx, bid, s.inactivityWindow)
 	if err != nil {
-		slog.Warn("bot_users sweep failed", "bot_id", bid, "err", err)
+		slog.Warn("bot_users sweep failed", slog.String("bot_id", bid), httputil.OriginAttr(err), httputil.ErrAttr(err))
 		if s.cfg.Metrics != nil {
 			s.cfg.Metrics.Incr("bot_users.sweep_error")
 		}

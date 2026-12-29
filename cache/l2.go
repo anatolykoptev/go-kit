@@ -53,7 +53,10 @@ func NewRedisL2(redisURL string, db int, prefix string) *RedisL2 {
 	}
 	opts, err := redis.ParseURL(redisURL)
 	if err != nil {
-		slog.Warn("cache: invalid redis URL, L2 disabled", slog.Any("error", httputil.RedactErr(err)))
+		slog.Warn("cache: invalid redis URL, L2 disabled",
+			slog.String("url", httputil.ForLog(redisURL)),
+			httputil.ErrAttr(err),
+		)
 		return nil
 	}
 	// Respect DB embedded in URL (e.g. redis://...@host:6379/8). Only override
@@ -68,7 +71,10 @@ func NewRedisL2(redisURL string, db int, prefix string) *RedisL2 {
 	ctx, cancel := context.WithTimeout(context.Background(), pingTimeout)
 	defer cancel()
 	if err := rdb.Ping(ctx).Err(); err != nil {
-		slog.Warn("cache: redis unreachable, L2 disabled", slog.Any("error", err))
+		slog.Warn("cache: redis unreachable, L2 disabled",
+			slog.String("url", httputil.ForLog(redisURL)),
+			httputil.ErrAttr(err),
+		)
 		rdb.Close()
 		return nil
 	}

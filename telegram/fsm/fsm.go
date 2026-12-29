@@ -51,6 +51,8 @@ import (
 	"time"
 
 	tgbotapi "github.com/OvyFlash/telegram-bot-api"
+
+	"github.com/anatolykoptev/go-kit/httputil"
 )
 
 // Event is the unit of input dispatched to a StateFn.
@@ -244,7 +246,7 @@ func (m *Machine) StartSweeper(ctx context.Context, interval time.Duration) {
 			case <-ticker.C:
 				n, err := m.store.Sweep(ctx)
 				if err != nil {
-					slog.Warn("fsm sweep error", slog.String("err", err.Error()))
+					slog.Warn("fsm sweep error", httputil.OriginAttr(err), httputil.ErrAttr(err))
 				} else if n > 0 {
 					slog.Info("fsm sweep", slog.Int("deleted", n))
 				}
