@@ -161,6 +161,21 @@ func TestSanitizeTypstFromPandoc(t *testing.T) {
 			want: "#figure([[image]],\n  caption: [diagram alt])",
 		},
 		{
+			name: "figure with an alt argument keeps its caption",
+			in:   `#figure(image("https://example.com/img.png", alt: "A \"quoted\" caption"), caption: [Diagram])`,
+			want: `#figure([image], caption: [Diagram])`,
+		},
+		{
+			name: "inline remote image keeps its box",
+			in:   `Before #box(image("https://example.com/img.png", alt: "Diagram")) after.`,
+			want: `Before #box([image]) after.`,
+		},
+		{
+			name: "a local figure is unchanged",
+			in:   `#figure(image("local.png", alt: "Diagram"))`,
+			want: `#figure(image("local.png", alt: "Diagram"))`,
+		},
+		{
 			name: "local image path is unchanged",
 			in:   `#image("/tmp/local.png")`,
 			want: `#image("/tmp/local.png")`,

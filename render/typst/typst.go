@@ -233,7 +233,7 @@ type typstOutput struct {
 //
 // When rawTypstPassthrough is false (the secure default), pandoc's
 // raw_attribute extension is disabled for markdown input (-f
-// markdown-raw_attribute) so that {=typst} raw blocks are escaped into inert
+// markdown-raw_attribute-citations) so that {=typst} raw blocks become inert
 // code spans instead of passing through as executable typst. When true, the
 // extension stays enabled and raw blocks pass through verbatim — this is a
 // code-execution surface and must only be enabled for operator-controlled
@@ -268,7 +268,9 @@ func pandocConvert(ctx context.Context, content, inputFmt string, toc, rawTypstP
 	// reader has no raw_attribute extension, so no guard is needed for it.
 	fromFmt := inputFmt
 	if !rawTypstPassthrough && inputFmt == "markdown" {
-		fromFmt = "markdown-raw_attribute"
+		// Without a bibliography, let Pandoc preserve citation text. Its
+		// newer writers emit bare references that Typst cannot resolve.
+		fromFmt = "markdown-raw_attribute-citations"
 	}
 
 	args := []string{"-f", fromFmt, "-t", "typst", "--wrap=none"}
@@ -333,7 +335,9 @@ var (
 	// in `#figure([#image(...)], caption: [alt])`. Replacing the inner
 	// `#image(...)` with the `[image]` marker keeps the surrounding figure
 	// + caption (so the alt text remains visible to the reader).
-	pandocRemoteImageRe = regexp.MustCompile(`#image\("https?://[^"]+"\)`)
+	// Newer writers use image(...) directly inside a figure or a box.
+	// Preserve the outer call and match quoted arguments including escapes.
+	pandocRemoteImageRe = regexp.MustCompile(`(?:#|(#(?:figure|box)\())image\("https?://(?:[^"\\\n]|\\.)+"(?:, alt: "(?:[^"\\\n]|\\.)*")?\)`)
 )
 
 // sanitizeTypstFromPandoc rewrites pandoc-emitted Typst markup that uses
@@ -375,7 +379,7 @@ func sanitizeTypstFromPandoc(in string) string {
 	// with the literal text marker `[image]` so any surrounding figure block
 	// + caption keeps rendering — the caption usually carries the alt text,
 	// preserving most of the author's intent.
-	out = pandocRemoteImageRe.ReplaceAllString(out, "[image]")
+	out = pandocRemoteImageRe.ReplaceAllString(out, "${1}[image]")
 
 	return out
 }
