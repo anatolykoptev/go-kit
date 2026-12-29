@@ -84,4 +84,22 @@
 // "2130706433" or "0x7f000001") but fails net.ParseIP is refused outright
 // rather than handed to DNS resolution, since some resolvers still parse
 // those forms as literal IPs.
+//
+// # Log-Safe URLs and Errors
+//
+// Endpoint URLs and transport errors can carry credentials (API keys in the
+// path or query, webhook tokens, basic-auth userinfo, malformed redirect
+// Location headers). Scrubbing arbitrary error text cannot cover every shape,
+// so log sinks emit only an origin plus an allowlisted failure category as
+// plain slog.String attributes, never free error text:
+//
+//   - ForLog reduces a raw URL to scheme://host[:port] (or "<unparseable>").
+//   - ErrCategory classifies an error into a fixed allowlisted category string
+//     (e.g. "timeout", "connection_refused", "dns", "tls", "invalid_url",
+//     "ssrf_blocked", "eof", "unknown") using only structured error types and
+//     sentinels — never calling err.Error(), MarshalJSON, or LogValue.
+//   - ErrOrigin extracts ForLog(ue.URL) from any *url.Error in the error's
+//     unwrap tree, including errors.Join branches.
+//   - ErrAttr and OriginAttr wrap ErrCategory and ErrOrigin as slog.String
+//     attributes (or zero Attrs omitted by slog when absent).
 package httputil

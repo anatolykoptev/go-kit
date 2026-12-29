@@ -177,7 +177,9 @@ func Setup(ctx context.Context, serviceName string, opts ...Option) (ShutdownFun
 // endpoint may carry a key in its path or query, so only scheme://host is logged.
 func logExporterInitFailure(endpoint string, err error) {
 	slog.Warn("tracing: OTLP exporter init failed; continuing without traces",
-		"endpoint", httputil.ForLog(endpoint), "err", httputil.RedactErr(err))
+		slog.String("endpoint", httputil.ForLog(endpoint)),
+		httputil.ErrAttr(err),
+	)
 }
 
 // tracesPath is the OTLP/HTTP signal path for traces.

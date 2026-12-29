@@ -26,7 +26,11 @@ func AutoRespond(answer func(callbackID string) error) Middleware {
 			}
 			// Answer before next() so the spinner clears even if next() panics or errors.
 			if err := answer(upd.CallbackQuery.ID); err != nil {
-				slog.WarnContext(ctx, "AutoRespond: answer callback failed", "callback_id", upd.CallbackQuery.ID, "err", httputil.RedactErr(err))
+				slog.WarnContext(ctx, "AutoRespond: answer callback failed",
+					slog.String("callback_id", upd.CallbackQuery.ID),
+					httputil.OriginAttr(err),
+					httputil.ErrAttr(err),
+				)
 			}
 			return next(ctx, upd)
 		}

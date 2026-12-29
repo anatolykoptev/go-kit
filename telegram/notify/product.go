@@ -10,6 +10,7 @@ import (
 	tgbotapi "github.com/OvyFlash/telegram-bot-api"
 
 	"github.com/anatolykoptev/go-kit/env"
+	"github.com/anatolykoptev/go-kit/httputil"
 	"github.com/anatolykoptev/go-kit/metrics"
 	"github.com/anatolykoptev/go-kit/telegram"
 	"github.com/anatolykoptev/go-kit/telegram/broadcast"
@@ -255,7 +256,9 @@ func (s *productSink) buildSendFn(htmlText string) broadcast.SendFn {
 		}
 		slog.Warn("notify: HTML parse-entity error, falling back to plain text",
 			slog.Int64("chat_id", chatID),
-			slog.Any("error", err))
+			httputil.OriginAttr(err),
+			httputil.ErrAttr(err),
+		)
 		plain2 := tgbotapi.NewMessage(chatID, plain)
 		plain2.LinkPreviewOptions = tgbotapi.LinkPreviewOptions{IsDisabled: true}
 		_, err2 := s.sender.SendChattable(plain2)

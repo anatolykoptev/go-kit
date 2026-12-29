@@ -4,6 +4,8 @@ import (
 	"context"
 	"log/slog"
 	"time"
+
+	"github.com/anatolykoptev/go-kit/httputil"
 )
 
 // addToTagIndex registers key under each tag. Caller must hold c.mu.
@@ -96,7 +98,7 @@ func (c *Cache) InvalidateByTag(ctx context.Context, tag string) int {
 		for _, key := range snapshot {
 			if err := c.l2.Del(ctx, key); err != nil {
 				c.l2errors.Add(1)
-				slog.Warn("cache: L2 tag invalidate failed", slog.Any("error", err))
+				slog.Warn("cache: L2 tag invalidate failed", httputil.ErrAttr(err))
 			}
 		}
 	}

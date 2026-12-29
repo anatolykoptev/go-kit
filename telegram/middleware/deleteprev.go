@@ -25,9 +25,10 @@ func DeletePrev(del func(chatID int64, messageID int) error) Middleware {
 			msgID := cq.Message.MessageID
 			if err := del(chatID, msgID); err != nil {
 				slog.WarnContext(ctx, "deleteprev: delete failed",
-					"chat_id", chatID,
-					"message_id", msgID,
-					"err", httputil.RedactErr(err),
+					slog.Int64("chat_id", chatID),
+					slog.Int("message_id", msgID),
+					httputil.OriginAttr(err),
+					httputil.ErrAttr(err),
 				)
 			}
 			return next(ctx, upd)

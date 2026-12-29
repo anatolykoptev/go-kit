@@ -96,7 +96,7 @@ func randomPrefix() string {
 }
 
 func defaultOnError(err error) {
-	slog.Error("[kb] error", "err", httputil.RedactErr(err))
+	slog.Error("[kb] error", httputil.OriginAttr(err), httputil.ErrAttr(err))
 }
 
 // Prefix returns this keyboard's namespace prefix.

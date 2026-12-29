@@ -94,7 +94,10 @@ func embedImages(ctx context.Context, doc ast.Node, source []byte, opts render.I
 		}
 		dataURL, err := fetchAndEncode(ctx, src, opts)
 		if err != nil {
-			slog.Warn("render/html: image embed failed", "src", httputil.RedactText(src), "error", httputil.RedactErr(err))
+			slog.Warn("render/html: image embed failed",
+				slog.String("src", httputil.ForLog(src)),
+				httputil.ErrAttr(err),
+			)
 			return ast.WalkContinue, nil
 		}
 		img.Destination = []byte(dataURL)

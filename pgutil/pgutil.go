@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/anatolykoptev/go-kit/httputil"
 	"github.com/anatolykoptev/go-kit/retry"
 )
 
@@ -84,7 +85,8 @@ func Connect[T any](ctx context.Context, opts Options, connectFn func(ctx contex
 		OnRetry: func(attempt int, err error) {
 			logger.Warn(name+" not ready, retrying",
 				slog.Int("attempt", attempt),
-				slog.Any("error", err))
+				httputil.OriginAttr(err),
+				httputil.ErrAttr(err))
 		},
 	}, func() (T, error) {
 		return connectFn(ctx)
@@ -92,7 +94,8 @@ func Connect[T any](ctx context.Context, opts Options, connectFn func(ctx contex
 	if err != nil {
 		if opts.Optional {
 			logger.Warn(name+" unavailable, running in degraded mode",
-				slog.Any("error", err))
+				httputil.OriginAttr(err),
+				httputil.ErrAttr(err))
 			var zero T
 			return zero, nil
 		}

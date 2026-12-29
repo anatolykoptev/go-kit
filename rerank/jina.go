@@ -182,9 +182,10 @@ func (j *JinaRerankClient) RerankWithResult(ctx context.Context, query string, d
 		recordStatus(j.model, "error")
 		if j.logger != nil {
 			j.logger.Warn("jina rerank failed",
+				slog.String("url", httputil.ForLog(jinaEndpoint)),
 				slog.String("model", j.model),
 				slog.Int("docs", len(docs)),
-				slog.Any("err", httputil.RedactErr(err)),
+				httputil.ErrAttr(err),
 			)
 		}
 		return &Result{
@@ -315,7 +316,7 @@ func (j *JinaRerankClient) doRequest(ctx context.Context, bodyBytes []byte) (*ji
 		if err := resp.Body.Close(); err != nil {
 			slog.Warn("jina: response body close failed",
 				slog.String("url", httputil.ForLog(jinaEndpoint)),
-				slog.Any("error", httputil.RedactErr(err)),
+				httputil.ErrAttr(err),
 			)
 		}
 	}()

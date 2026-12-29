@@ -41,6 +41,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/anatolykoptev/go-kit/httputil"
 )
 
 // defaultMigrateLockKey — fixed int64 namespace for pg_advisory_lock.
@@ -163,7 +165,7 @@ func acquireLock(ctx context.Context, conn *pgxpool.Conn, lockKey int64) error {
 func releaseLock(ctx context.Context, conn *pgxpool.Conn, log *slog.Logger, lockKey int64) {
 	if _, err := conn.Exec(ctx, `SELECT pg_advisory_unlock($1)`, lockKey); err != nil {
 		log.WarnContext(ctx, "pgutil/migrate: release advisory lock failed — destroying connection to prevent lock leak",
-			slog.Any("error", err))
+			httputil.ErrAttr(err))
 		// Hijack removes the conn from the pool (Release becomes a no-op).
 		// Closing the hijacked *pgx.Conn terminates the backend, which causes
 		// Postgres to release all SESSION-scoped advisory locks it held.
@@ -290,7 +292,7 @@ func applyFile(
 		if isSoftMigration(content) {
 			log.WarnContext(ctx, "pgutil/migrate: soft migration failed — skipped, will retry on next run",
 				slog.String("name", name),
-				slog.Any("error", err))
+				httputil.ErrAttr(err))
 			return nil
 		}
 		return fmt.Errorf("pgutil/migrate: apply %s: %w", name, err)

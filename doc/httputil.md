@@ -91,6 +91,40 @@ func secMW(next http.Handler) http.Handler {
 }
 ```
 
+## Log-safe URLs and errors
+
+Endpoint URLs and transport errors can carry credentials (API keys in the path
+or query, webhook tokens, Redis/Postgres passwords, or hostile redirect
+`Location` headers). Rather than scrubbing arbitrary error text, log sinks emit
+only a sanitized origin and an allowlisted failure category as `slog.String`
+attributes:
+
+```go
+// When the caller already has the request URL:
+slog.Warn("upstream request failed",
+    slog.String("url", httputil.ForLog(endpoint)),
+    httputil.ErrAttr(err),
+)
+
+// When the caller only has an error (e.g. callback or middleware):
+slog.Warn("operation failed",
+    httputil.OriginAttr(err),
+    httputil.ErrAttr(err),
+)
+```
+
+| Helper | Output |
+|--------|--------|
+| `ForLog(raw)` | `scheme://host[:port]` or `"<unparseable>"` (strips userinfo, path, query, fragment) |
+| `ErrCategory(err)` | Fixed allowlisted category (`"timeout"`, `"connection_refused"`, `"dns"`, `"tls"`, `"ssrf_blocked"`, `"invalid_url"`, `"eof"`, `"unknown"`, etc.; `""` for `nil`) |
+| `ErrOrigin(err)` | `ForLog(ue.URL)` from any `*url.Error` in `err`'s unwrap tree (including `errors.Join`), or `""` |
+| `ErrAttr(err)` | `slog.String("error", ErrCategory(err))` (omitted when `err == nil`) |
+| `OriginAttr(err)` | `slog.String("origin", ErrOrigin(err))` (omitted when absent) |
+
+Because `ErrAttr` and `OriginAttr` emit concrete `slog.String` values derived
+exclusively from `errors.Is`/`errors.As` inspection, neither `slog.TextHandler`
+nor `slog.JSONHandler` ever calls `err.Error()`, `MarshalJSON`, or `LogValue`.
+
 ## Notes
 
 - This package is intentionally tiny — observability middleware lives in
