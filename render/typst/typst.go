@@ -347,6 +347,49 @@ var (
 // typst 0.14.2 on 2026-04-25. See the comment block above the regex
 // declarations for the full rule table.
 func sanitizeTypstFromPandoc(in string) string {
+	hasBibliography := strings.Contains(in, "#bibliography(")
+	if !strings.Contains(in, "`") {
+		return sanitizeTypstMarkup(in, hasBibliography)
+	}
+
+	// Pandoc emits inline code and fenced examples as Typst raw text. Only
+	// an equally long backtick run closes a span. Keep the delimiters beside
+	// the markup so a mid-line directive cannot become a whole-line match.
+	var out strings.Builder
+	start, width := 0, 0
+	for i := 0; i < len(in); {
+		if width == 0 && in[i] == '\\' {
+			i += 2 // An escaped backtick in prose does not open a span.
+			continue
+		}
+		if in[i] != '`' {
+			i++
+			continue
+		}
+		end := i + 1
+		for end < len(in) && in[end] == '`' {
+			end++
+		}
+		n := end - i
+		switch {
+		case width == 0 && n != 2:
+			out.WriteString(sanitizeTypstMarkup(in[start:end], hasBibliography))
+			start, width = end, n
+		case width == n:
+			out.WriteString(in[start:i])
+			start, width = i, 0
+		}
+		i = end
+	}
+	if width == 0 {
+		out.WriteString(sanitizeTypstMarkup(in[start:], hasBibliography))
+	} else {
+		out.WriteString(in[start:])
+	}
+	return out.String()
+}
+
+func sanitizeTypstMarkup(in string, hasBibliography bool) string {
 	// Rule 1: horizontal rule directive → typst line primitive.
 	out := pandocHorizontalRuleRe.ReplaceAllString(in, "#line(length: 100%)")
 
@@ -370,7 +413,7 @@ func sanitizeTypstFromPandoc(in string) string {
 	// this matches what pandoc emits for the same source when --citeproc is
 	// disabled, and renders cleanly in stock typst. The `\@` escape is
 	// required because bare `@name` is parsed as a label reference.
-	if !strings.Contains(out, "#bibliography(") {
+	if !hasBibliography {
 		out = pandocCiteLabelRe.ReplaceAllString(out, `[\@$1]`)
 	}
 

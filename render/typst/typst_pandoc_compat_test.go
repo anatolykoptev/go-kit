@@ -186,6 +186,16 @@ func TestSanitizeTypstFromPandoc(t *testing.T) {
 			want: "\\` [image]",
 		},
 		{
+			name: "literal directives do not change or split the surrounding line",
+			in:   "`#blockquote[example]`#horizontalrule\n`#cite(\"ref\")`",
+			want: "`#blockquote[example]`#horizontalrule\n`#cite(\"ref\")`",
+		},
+		{
+			name: "an unfinished example stays untouched for compiler diagnostics",
+			in:   "#horizontalrule\n```typst\n#horizontalrule",
+			want: "#line(length: 100%)\n```typst\n#horizontalrule",
+		},
+		{
 			name: "a local figure is unchanged",
 			in:   `#figure(image("local.png", alt: "Diagram"))`,
 			want: `#figure(image("local.png", alt: "Diagram"))`,
