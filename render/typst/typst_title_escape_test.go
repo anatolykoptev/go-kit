@@ -268,8 +268,10 @@ func TestTitleEscape_QuoteCannotBreakOutOfTheLiteral(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("Render: %v", err)
 	}
-	if strings.Contains(*src, `#set text(size: 999pt)`) && !strings.Contains(*src, `\"; #set`) {
-		t.Errorf("quote closed the literal; the payload is executable typst:\n%s", *src)
+	// An absent title also compiles. Require the entire quoted heading.
+	want := "\n" + `= #"` + strings.ReplaceAll(quotePayload, `"`, `\"`) + `"` + "\n\n"
+	if !strings.Contains(*src, want) {
+		t.Errorf("missing or misquoted title: want %q in source:\n%s", want, *src)
 	}
 
 	// Second oracle: the real parser. A malformed literal that still satisfies
