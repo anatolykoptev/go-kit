@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -459,23 +460,32 @@ func TestStream_Basic(t *testing.T) {
 	}
 }
 
-func TestStream_DataFieldSpacing(t *testing.T) {
-	// A space-only prefix check loses the first chunk and misses the end marker.
-	srv := newTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "text/event-stream")
-		fmt.Fprint(w, ": keep-alive\n\n",
-			`data:{"choices":[{"delta":{"content":"first"}}]}`, "\n\n",
-			"data:\n\ndata: \n\n",
-			`data: {"choices":[{"delta":{"content":" second"}}]}`, "\n\n",
-			`data:{"choices":[],"usage":{"prompt_tokens":5,"completion_tokens":2,"total_tokens":7}}`, "\n\n",
-			"data:[DONE]\n\ndata: invalid after the end marker\n\n")
+func streamFromEvents(t *testing.T, events ...string) *llm.StreamResponse {
+	t.Helper()
+	transport := roundTripFunc(func(*http.Request) (*http.Response, error) {
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     http.Header{"Content-Type": {"text/event-stream"}},
+			Body:       io.NopCloser(strings.NewReader(strings.Join(events, "\n\n") + "\n\n")),
+		}, nil
 	})
-	c := llm.NewClient(srv.URL, "key", "model")
+	c := llm.NewClient("https://example.invalid", "key", "model", llm.WithHTTPClient(&http.Client{Transport: transport}))
 	stream, err := c.Stream(t.Context(), []llm.Message{{Role: "user", Content: "hi"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer stream.Close()
+	t.Cleanup(func() { _ = stream.Close() })
+	return stream
+}
+
+func TestStream_DataFieldSpacing(t *testing.T) {
+	// A space-only prefix check loses the first chunk and misses the end marker.
+	stream := streamFromEvents(t, ": keep-alive",
+		`data:{"choices":[{"delta":{"content":"first"}}]}`,
+		"data:", "data: ",
+		`data: {"choices":[{"delta":{"content":" second"}}]}`,
+		`data:{"choices":[],"usage":{"prompt_tokens":5,"completion_tokens":2,"total_tokens":7}}`,
+		"data:[DONE]", "data: invalid after the end marker")
 
 	for _, want := range []string{"first", " second"} {
 		chunk, ok := stream.Next()
@@ -493,16 +503,7 @@ func TestStream_DataFieldSpacing(t *testing.T) {
 
 func TestStream_InvalidCompactData(t *testing.T) {
 	// Dropping malformed compact data would make a broken stream look complete.
-	srv := newTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "text/event-stream")
-		fmt.Fprint(w, "data:{\n\n")
-	})
-	c := llm.NewClient(srv.URL, "key", "model")
-	stream, err := c.Stream(t.Context(), []llm.Message{{Role: "user", Content: "hi"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer stream.Close()
+	stream := streamFromEvents(t, "data:{")
 
 	var syntaxErr *json.SyntaxError
 	if _, ok := stream.Next(); ok || !errors.As(stream.Err(), &syntaxErr) {
