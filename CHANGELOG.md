@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.97.30](https://github.com/anatolykoptev/go-kit/compare/v0.97.29...v0.97.30) (2026-12-30)
+
+
+### Fixed
+
+* **llm:** read streaming data with or without a space after the colon ([#349](https://github.com/anatolykoptev/go-kit/issues/349)) ([5895706](https://github.com/anatolykoptev/go-kit/commit/5895706ac9647bb707e88bedfefcf6d55d453273))
+
+
+### Dependencies
+
+* **tracing:** update OpenTelemetry exporters to v1.48.0 ([#351](https://github.com/anatolykoptev/go-kit/issues/351)) ([5e4fb12](https://github.com/anatolykoptev/go-kit/commit/5e4fb1298a713441a62ba67200dfaa003b912a45))
+
 ## [0.97.29](https://github.com/anatolykoptev/go-kit/compare/v0.97.28...v0.97.29) (2026-12-29)
 
 
