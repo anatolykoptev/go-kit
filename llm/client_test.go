@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -456,6 +457,57 @@ func TestStream_Basic(t *testing.T) {
 	}
 	if content := sb.String(); content != "Hello World" {
 		t.Errorf("content = %q, want %q", content, "Hello World")
+	}
+}
+
+func streamFromEvents(t *testing.T, events ...string) *llm.StreamResponse {
+	t.Helper()
+	transport := roundTripFunc(func(*http.Request) (*http.Response, error) {
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     http.Header{"Content-Type": {"text/event-stream"}},
+			Body:       io.NopCloser(strings.NewReader(strings.Join(events, "\n\n") + "\n\n")),
+		}, nil
+	})
+	c := llm.NewClient("https://example.invalid", "key", "model", llm.WithHTTPClient(&http.Client{Transport: transport}))
+	stream, err := c.Stream(t.Context(), []llm.Message{{Role: "user", Content: "hi"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = stream.Close() })
+	return stream
+}
+
+func TestStream_DataFieldSpacing(t *testing.T) {
+	// A space-only prefix check loses the first chunk and misses the end marker.
+	stream := streamFromEvents(t, ": keep-alive",
+		`data:{"choices":[{"delta":{"content":"first"}}]}`,
+		"data:", "data: ",
+		`data: {"choices":[{"delta":{"content":" second"}}]}`,
+		`data:{"choices":[],"usage":{"prompt_tokens":5,"completion_tokens":2,"total_tokens":7}}`,
+		"data:[DONE]", "data: invalid after the end marker")
+
+	for _, want := range []string{"first", " second"} {
+		chunk, ok := stream.Next()
+		if !ok || chunk.Delta != want {
+			t.Fatalf("Next() = %q, %v, want %q, true (err: %v)", chunk.Delta, ok, want, stream.Err())
+		}
+	}
+	if _, ok := stream.Next(); ok || stream.Err() != nil {
+		t.Fatalf("expected a clean stop at [DONE], got ok=%v, err=%v", ok, stream.Err())
+	}
+	if usage := stream.Usage(); usage == nil || usage.TotalTokens != 7 {
+		t.Fatalf("usage = %+v, want 7 total tokens", usage)
+	}
+}
+
+func TestStream_InvalidCompactData(t *testing.T) {
+	// Dropping malformed compact data would make a broken stream look complete.
+	stream := streamFromEvents(t, "data:{")
+
+	var syntaxErr *json.SyntaxError
+	if _, ok := stream.Next(); ok || !errors.As(stream.Err(), &syntaxErr) {
+		t.Fatalf("expected a JSON syntax error, got ok=%v, err=%v", ok, stream.Err())
 	}
 }
 
