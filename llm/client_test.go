@@ -459,6 +459,57 @@ func TestStream_Basic(t *testing.T) {
 	}
 }
 
+func TestStream_DataFieldSpacing(t *testing.T) {
+	// A space-only prefix check loses the first chunk and misses the end marker.
+	srv := newTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprint(w, ": keep-alive\n\n",
+			`data:{"choices":[{"delta":{"content":"first"}}]}`, "\n\n",
+			"data:\n\ndata: \n\n",
+			`data: {"choices":[{"delta":{"content":" second"}}]}`, "\n\n",
+			`data:{"choices":[],"usage":{"prompt_tokens":5,"completion_tokens":2,"total_tokens":7}}`, "\n\n",
+			"data:[DONE]\n\ndata: invalid after the end marker\n\n")
+	})
+	c := llm.NewClient(srv.URL, "key", "model")
+	stream, err := c.Stream(t.Context(), []llm.Message{{Role: "user", Content: "hi"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stream.Close()
+
+	for _, want := range []string{"first", " second"} {
+		chunk, ok := stream.Next()
+		if !ok || chunk.Delta != want {
+			t.Fatalf("Next() = %q, %v, want %q, true (err: %v)", chunk.Delta, ok, want, stream.Err())
+		}
+	}
+	if _, ok := stream.Next(); ok || stream.Err() != nil {
+		t.Fatalf("expected a clean stop at [DONE], got ok=%v, err=%v", ok, stream.Err())
+	}
+	if usage := stream.Usage(); usage == nil || usage.TotalTokens != 7 {
+		t.Fatalf("usage = %+v, want 7 total tokens", usage)
+	}
+}
+
+func TestStream_InvalidCompactData(t *testing.T) {
+	// Dropping malformed compact data would make a broken stream look complete.
+	srv := newTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprint(w, "data:{\n\n")
+	})
+	c := llm.NewClient(srv.URL, "key", "model")
+	stream, err := c.Stream(t.Context(), []llm.Message{{Role: "user", Content: "hi"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stream.Close()
+
+	var syntaxErr *json.SyntaxError
+	if _, ok := stream.Next(); ok || !errors.As(stream.Err(), &syntaxErr) {
+		t.Fatalf("expected a JSON syntax error, got ok=%v, err=%v", ok, stream.Err())
+	}
+}
+
 func TestStream_Usage(t *testing.T) {
 	chunks := []string{
 		`{"choices":[{"delta":{"content":"hi"},"finish_reason":""}]}`,
